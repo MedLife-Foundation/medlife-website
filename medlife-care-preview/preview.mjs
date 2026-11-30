@@ -40,7 +40,7 @@ function render(){
  const actions=el("div","","actions");
  actions.append(button(step===0?"إعادة ضبط":"السابق",()=>{if(step===0){data=fresh();notice="";render();}else changeStep(step-1);}));
  if(step<4)actions.append(button("التالي",next,"primary",step===0&&data.urgent!=="no"));
- else actions.append(button("إنشاء طلب تجريبي",()=>{const error=validateIntake(data);if(error){showNotice("تحقق من الاختصاص والشكوى والموافقة قبل إنشاء المثال.");return;}receipt=buildDemoReceipt(data);data=fresh();view="tracking";notice="";render();},"primary"));
+ else actions.append(button("إنشاء طلب تجريبي",()=>{const error=validateIntake(data);if(error){showNotice("تحقق من الاختصاص والشكوى والموافقة قبل إنشاء المثال.");return;}receipt=buildDemoReceipt(data);data=fresh();step=0;view="tracking";notice="";render();},"primary"));
  workspace.append(actions);
 }
 function renderSafety(){
@@ -51,7 +51,7 @@ function renderSafety(){
 function renderRoutes(){
  workspace.append(el("p","هذه 17 مساراً تجريبياً مبنية على الاختصاصات الموجودة في القسم، وليست إعلاناً عن توفر الخدمة.","muted"));
  const grid=el("div","","route-grid");
- for(const r of PATIENT_ROUTES){const b=button(r.label,()=>{if(data.route!==r.id){data.route=r.id;data.stage="";data.marital="";data.fertility=false;data.answers={};data.files=[];data.consent=false;}render();},"route");b.setAttribute("aria-pressed",String(data.route===r.id));grid.append(b);}workspace.append(grid);
+ for(const r of PATIENT_ROUTES){const b=button(r.label,()=>{if(data.route!==r.id){data.route=r.id;data.stage="";data.marital="";data.fertility=false;data.answers={};data.files=[];data.consent=false;receipt=null;}render();},"route");b.setAttribute("aria-pressed",String(data.route===r.id));grid.append(b);}workspace.append(grid);
 }
 function renderQuestions(){
  workspace.append(el("p","الأسئلة مسودات للمراجعة الطبية. استخدم إجابات وهمية فقط.","muted"));
