@@ -19,8 +19,9 @@
 <div id="review" class="case-section"><div class="section-heading"><h3>حالات قيد الدراسة</h3><p>لا توجد حالياً حالات قيد الدراسة منشورة للعرض العام.</p></div><div class="empty">عند وجود طلبات قيد الدراسة، سيظهر عددها هنا دون نشر معلومات تعريفية عن أصحاب الطلبات.</div></div>
 <div class="request-box" id="request"><h3>هل تحتاج إلى مساعدة؟</h3><p>إذا كنت أنت أو أحد أفراد أسرتك بحاجة إلى مساعدة، يمكنك تقديم طلب. ستتم دراسة المعلومات وفق معايير الصندوق والتواصل مع مقدم الطلب عند الحاجة.</p><a class="btn" href="support-request.html">تقديم طلب مساعدة</a></div></div></section>
 <div class="modal" id="detailModal" aria-hidden="true"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h3 id="modalTitle">تفاصيل الحالة</h3><button type="button" class="close" id="closeModal">إغلاق</button></div><div class="modal-body" id="modalBody"></div></div></div>
-<footer>MedLife · صندوق الدعم · الكرامة والخصوصية والشفافية</footer>
+<footer>MedLife · صندوق الدعم · الكرامة والخصوصية والشفافية<br><small>نستخدم إحصاءات جلسات مجهولة لقياس مشاهدة الحالات والتفاعل معها، دون تسجيل أسماء الزوار أو بيانات اتصالهم.</small></footer>
 <script>
+function trackSupport(code,event){try{if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true)return;let id=sessionStorage.getItem('medlife-support-session');if(!id){id=crypto.randomUUID();sessionStorage.setItem('medlife-support-session',id);}const body=JSON.stringify({action:'engagement',case_code:code,event_type:event,session_id:id});fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});}catch(_){}}
 const fmt=n=>new Intl.NumberFormat('en-US').format(Number(n)||0);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,c='SYP')=>fmt(n)+' '+(c==='SYP'?'ل.س':esc(c||'ل.س'));
@@ -33,6 +34,7 @@ document.getElementById('heroCases')?.addEventListener('click',()=>scrollToId('c
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.case-section').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.getElementById(btn.dataset.tab)?.classList.add('active');scrollToId('cases');}));
 const modal=document.getElementById('detailModal'),modalBody=document.getElementById('modalBody'),modalTitle=document.getElementById('modalTitle');
 function showDetails(c){
+ trackSupport(c.case_code,'view');
  modalTitle.textContent='تفاصيل '+(c.case_code||'الحالة');
  const required=Number(c.amount_required)||0,secured=Number(c.amount_secured)||0;
  const percent=required>0?Math.min(100,Math.round(secured/required*100)):0;
@@ -44,8 +46,9 @@ function card(c,i){
  const required=Number(c.amount_required)||0,secured=Number(c.amount_secured)||0;
  const pct=required>0?Math.min(100,Math.round(secured/required*100)):(isClosed(c)?100:0);
  const done=isClosed(c);
- return `<article class="case-card"><div class="case-top"><span class="case-code">${esc(c.case_code||'حالة دعم')}</span><span class="${done?'done':''}">${esc(statusLabel(c.status))}</span></div><div class="case-body"><h4>${esc(c.subject||'حالة دعم')}</h4><p style="font-size:12px;color:var(--muted)">${esc(c.public_description||c.summary||c.description||'')}</p><div class="amount">${money(done?(secured||required):secured,c.currency)} <small>${done?'مبلغ المساعدة':'تم تأمينه'}</small></div><div class="meta"><div><b>${esc(c.governorate||'غير محدد')}</b>المحافظة</div><div><b>${pct}%</b>نسبة الإنجاز</div><div><b>${esc(c.support_type||c.category||'دعم عام')}</b>نوع الدعم</div><div><b>${esc(c.public_status_note||'تمت مراجعة الحالة')}</b>حالة التوثيق</div></div><button type="button" class="btn detail-btn" data-case-index="${i}">عرض تفاصيل الحالة</button>${!done?'<a class="btn primary detail-btn" style="text-decoration:none" href="'+esc('support-donation.html?case='+encodeURIComponent(c.case_code||''))+'">دعم هذه الحالة</a>':''}</div></article>`;
+ return `<article class="case-card"><div class="case-top"><span class="case-code">${esc(c.case_code||'حالة دعم')}</span><span class="${done?'done':''}">${esc(statusLabel(c.status))}</span></div><div class="case-body"><h4>${esc(c.subject||'حالة دعم')}</h4><p style="font-size:12px;color:var(--muted)">${esc(c.public_description||c.summary||c.description||'')}</p><div class="amount">${money(done?(secured||required):secured,c.currency)} <small>${done?'مبلغ المساعدة':'تم تأمينه'}</small></div><div class="meta"><div><b>${esc(c.governorate||'غير محدد')}</b>المحافظة</div><div><b>${pct}%</b>نسبة الإنجاز</div><div><b>${esc(c.support_type||c.category||'دعم عام')}</b>نوع الدعم</div><div><b>${esc(c.public_status_note||'تمت مراجعة الحالة')}</b>حالة التوثيق</div></div><button type="button" class="btn detail-btn" data-case-index="${i}">عرض تفاصيل الحالة</button>${!done?'<a class="btn primary detail-btn" data-donate-index="'+i+'" style="text-decoration:none" href="'+esc('support-donation.html?case='+encodeURIComponent(c.case_code||''))+'">دعم هذه الحالة</a>':''}</div></article>`;
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-donate-index]');if(b){const c=window.__medlifeSupportCases?.[Number(b.dataset.donateIndex)];if(c){trackSupport(c.case_code,'view');trackSupport(c.case_code,'donate');}}});
 function empty(text){return '<div class="empty" style="max-width:850px;margin:20px auto;padding:24px;text-align:center;border:1px dashed var(--line);border-radius:16px;color:var(--muted)">'+esc(text)+'</div>';}
 function setTabCount(key,n){const b=document.querySelector('[data-tab="'+key+'"] .count');if(b)b.textContent=n==='—'?'—':fmt(n);}
 function renderCases(rows){
