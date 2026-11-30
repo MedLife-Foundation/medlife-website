@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="hero"><div class="wrap"><span class="tag">MedLife · صندوق الدعم</span><h1>دعم هذه الحالة</h1><p>يمكنك دعم الحالة عبر إحدى قنوات التبرع الرسمية أدناه. بعد التحويل، يرجى التواصل معنا وإرسال إثبات العملية مع رقم الحالة حتى يتم التحقق من المساهمة وتسجيلها.</p></div></header>
-<main class="wrap"><section class="case"><div class="case-head"><small id="caseCode">رقم الحالة</small><h2 id="caseTitle">جارٍ تحميل الحالة...</h2><p id="caseSummary">يتم تحميل معلومات الحالة المنشورة والمعتمدة.</p></div><div class="stats"><div class="stat"><b id="amountRequired">—</b>المبلغ المطلوب</div><div class="stat"><b id="amountSecured">—</b>تم جمعه بعد التحقق</div><div class="stat"><b id="amountRemaining">—</b>المتبقي</div></div><div class="section"><h3>طرق التبرع الرسمية</h3><div class="methods" id="paymentMethods"><p>جارٍ تحميل قنوات التبرع الرسمية...</p></div></div><div class="section"><h3>كيف يتم تسجيل التبرع؟</h3><div class="instructions"><strong>1.</strong> اختر إحدى قنوات التبرع الرسمية أعلاه.<br><strong>2.</strong> عند الإمكان، اذكر رقم الحالة <strong>ML-SUP-2026-016</strong> في وصف التحويل.<br><strong>3.</strong> بعد التحويل، تواصل معنا وأرسل إثبات العملية ورقم الحالة.<br><strong>4.</strong> تتم مراجعة العملية والتحقق منها قبل احتسابها ضمن المبلغ المجموع للحالة.<br><strong>5.</strong> لا تعتبر المساهمة مسجلة ضمن إجمالي الحالة إلا بعد التحقق منها.</div></div><div class="actions"><a class="btn green" href="https://wa.me/963998942124" id="contactAfterDonation" target="_blank" rel="noopener">التواصل معنا بعد التبرع</a><a class="btn primary" href="support.html">العودة إلى صندوق الدعم</a></div><div class="note">نحافظ على خصوصية المستفيدين ولا ننشر أسماءهم أو مستنداتهم الشخصية. المبالغ المنشورة تُحدّث بعد التحقق من المساهمات.</div></section></main><div class="toast" id="toast">تم النسخ</div>
+<main class="wrap"><section class="case"><div class="case-head"><small id="caseCode">رقم الحالة</small><h2 id="caseTitle">جارٍ تحميل الحالة...</h2><p id="caseSummary">يتم تحميل معلومات الحالة المنشورة والمعتمدة.</p></div><div class="stats"><div class="stat"><b id="amountRequired">—</b>المبلغ المطلوب</div><div class="stat"><b id="amountSecured">—</b>تم جمعه بعد التحقق</div><div class="stat"><b id="amountRemaining">—</b>المتبقي</div></div><div class="section"><h3>طرق التبرع الرسمية</h3><div class="methods" id="paymentMethods"><p>جارٍ تحميل قنوات التبرع الرسمية...</p></div></div><div class="section"><h3>كيف يتم تسجيل التبرع؟</h3><div class="instructions"><strong>1.</strong> اختر إحدى قنوات التبرع الرسمية أعلاه.<br><strong>2.</strong> عند الإمكان، اذكر رقم الحالة <strong id="transferCaseCode">—</strong> في وصف التحويل.<br><strong>3.</strong> بعد التحويل، تواصل معنا وأرسل إثبات العملية ورقم الحالة.<br><strong>4.</strong> تتم مراجعة العملية والتحقق منها قبل احتسابها ضمن المبلغ المجموع للحالة.<br><strong>5.</strong> لا تعتبر المساهمة مسجلة ضمن إجمالي الحالة إلا بعد التحقق منها.</div></div><div class="actions"><a class="btn green" href="https://wa.me/963998942124" id="contactAfterDonation" target="_blank" rel="noopener">التواصل معنا بعد التبرع</a><a class="btn primary" href="support.html">العودة إلى صندوق الدعم</a></div><div class="note">نحافظ على خصوصية المستفيدين ولا ننشر أسماءهم أو مستنداتهم الشخصية. المبالغ المنشورة تُحدّث بعد التحقق من المساهمات.</div></section></main><div class="toast" id="toast">تم النسخ</div>
 <script>
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-US').format(Number(n)||0);
@@ -32,6 +32,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy
   if(!caseResponse.ok||casePayload.success!==true||!c)throw new Error('هذه الحالة غير متاحة للنشر العام حالياً.');
   const required=Number(c.amount_required)||0,secured=Number(c.amount_secured)||0,remaining=Math.max(0,required-secured);
   caseCode.textContent='رقم الحالة: '+c.case_code;
+  document.getElementById('transferCaseCode').textContent=c.case_code;
   caseTitle.textContent=c.subject||'حالة دعم';
   caseSummary.textContent=[c.governorate,c.areas,c.progress_stage?({'fundraising':'جمع الدعم','completed':'مكتملة'}[c.progress_stage]||c.progress_stage):''].filter(Boolean).join(' · ')+' — '+(c.summary||c.description||'حالة معتمدة للنشر');
   document.getElementById('amountRequired').textContent=money(required);
@@ -42,7 +43,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy
   const methods=document.getElementById('paymentMethods');
   const rows=Array.isArray(methodsPayload.data)?methodsPayload.data:[];
   methods.innerHTML=methodsPayload.success&&rows.length?rows.map((m,i)=>'<div class="method"><div class="method-title">'+esc(m.label)+'</div><p>'+esc(m.instructions||m.account_label||'قناة تبرع رسمية')+'</p><div class="account"><span class="account-value" dir="ltr">'+esc(m.account_value)+'</span><button class="copy" type="button" data-copy="method-'+i+'">نسخ '+esc(m.account_label||'القيمة')+'</button></div></div>').join(''):'<p>تعذر تحميل قنوات التبرع حالياً. يرجى التواصل مع ميدلايف عبر زر التواصل أدناه.</p>';
-  methods.querySelectorAll('[data-copy]').forEach(b=>{const v=b.querySelector('.account-value');if(v)b.dataset.value=v.textContent;});
+  methods.querySelectorAll('[data-copy]').forEach(b=>{const v=b.closest('.account')?.querySelector('.account-value');if(v)b.dataset.value=v.textContent;});
   methods.querySelectorAll('[data-copy]').forEach(b=>{b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.value||'');b.textContent='تم النسخ';b.classList.add('done');showToast();}catch(_){alert('تعذر النسخ تلقائياً، يمكنك تحديد الرقم ونسخه يدوياً.')}})});
  }catch(err){
   caseCode.textContent='حالة غير متاحة';
@@ -52,6 +53,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy
   document.getElementById('amountSecured').textContent='—';
   document.getElementById('amountRemaining').textContent='—';
   document.getElementById('paymentMethods').innerHTML='<p>لا يمكن عرض قنوات التبرع قبل التحقق من الحالة.</p>';
+  document.getElementById('contactAfterDonation').removeAttribute('href');document.getElementById('contactAfterDonation').style.display='none';
  }
 })();
 </script>
