@@ -137,10 +137,10 @@ function text(v,max=5000){return String(v??'').trim().slice(0,max)}
 function validPhone(v){return /^[+0-9()\-\s]{7,25}$/.test(String(v||'').trim())}
 
 export async function onRequest({request,env}){
-  if(!env.MEMBERS_DB)return json({success:false,error:'Database binding is not configured.'},500);
   try{
-    await ensure(env.MEMBERS_DB);
     if(request.method==='GET'){
+      if(!env.MEMBERS_DB)return json({success:false,error:'Database binding is not configured.'},500);
+      await ensure(env.MEMBERS_DB);
       const rows=await env.MEMBERS_DB.prepare(`SELECT * FROM support_cases WHERE status IN ('active','funded') ORDER BY CASE WHEN status='active' THEN 0 ELSE 1 END, urgent DESC, id DESC`).all();
       const cases=[]; for(const x of (rows.results||[])){const d=await env.MEMBERS_DB.prepare(`SELECT label,url,public FROM support_documents WHERE case_id=? AND public=1 ORDER BY id DESC`).bind(x.id).all(); cases.push(cleanCase(x,d.results||[]));}
       const total=await env.MEMBERS_DB.prepare(`SELECT COALESCE(SUM(CASE WHEN financial_status='verified' THEN spent_amount ELSE 0 END),0) total FROM support_cases`).first();
@@ -216,6 +216,8 @@ export async function onRequest({request,env}){
         return json({success:true,application_code:applicationCode,message:'تم استلام طلبك. سيقوم فريق ميدلايف بمراجعته والتواصل معك.'},201);
       }
       if(!admin(request,env))return json({success:false,error:'غير مصرح.'},401);
+      if(!env.MEMBERS_DB)return json({success:false,error:'Database binding is not configured.'},500);
+      await ensure(env.MEMBERS_DB);
       const action=body.action;
       if(action==='create'){
         const code=text(body.code,80)||`ML-${Date.now().toString(36).toUpperCase()}`;
