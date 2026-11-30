@@ -149,6 +149,24 @@ export async function onRequest({request,env}){
     if(request.method==='POST'){
       if(Number(request.headers.get('content-length')||0)>6000000)return json({success:false,error:'حجم المرفقات كبير جداً.'},413);
       const body=await request.json();
+      if(body.action==='engagement'||body.action==='contribution_notice'){
+        const engagement=body.action==='engagement';
+        if(body.website)return json({success:false,error:'طلب غير صالح.'},400);
+        let payload;
+        if(engagement){
+          if(!/^[A-Za-z0-9-]{6,80}$/.test(body.case_code||'')||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.session_id||'')||!['view','donate','contact','copy'].includes(body.event_type))return json({success:false},400);
+          payload={p_case_code:body.case_code,p_session_id:body.session_id,p_event_type:body.event_type};
+        }else{
+          const amount=Number(body.amount);
+          if(!Number.isFinite(amount)||amount<=0||amount>1000000000||body.consent!==true)return json({success:false,error:'يرجى التحقق من المبلغ والموافقة.'},400);
+          payload={p_payload:{case_code:text(body.case_code,80),method_code:text(body.method_code,80),amount,donor_name:text(body.donor_name,160),donor_contact:text(body.donor_contact,160),transaction_reference:text(body.transaction_reference,200),consent:true,donor_wants_public_credit:false}};
+        }
+        const res=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+(engagement?'support_record_engagement':'support_submit_contribution'),{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const data=await res.json().catch(()=>null);
+        if(engagement)return json({success:res.ok&&data===true},res.ok&&data===true?200:400);
+        if(!res.ok||data?.success!==true||!/^MSC-[0-9]{8}-[A-F0-9]{6}$/.test(data.contribution_code||''))return json({success:false,error:'تعذر تسجيل إشعار التحويل. تحقق من البيانات وتوفر الحالة أو تواصل معنا.'},400);
+        return json({success:true,contribution_code:data.contribution_code},201);
+      }
       if(body.action==='apply'){
         if(body.website)return json({success:false,error:'تعذر التحقق من الطلب.'},400);
         const applicant=text(body.applicant_name,160),phone=text(body.phone,40),governorate=text(body.governorate,80),requestType=text(body.request_type,80),need=text(body.need_summary,2000);
