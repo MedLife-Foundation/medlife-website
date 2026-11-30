@@ -147,13 +147,17 @@ export async function onRequest({request,env}){
       return json({success:true,cases,totalFunded:Number(total?.total||0)});
     }
     if(request.method==='POST'){
+      if(Number(request.headers.get('content-length')||0)>6000000)return json({success:false,error:'حجم المرفقات كبير جداً.'},413);
       const body=await request.json();
       if(body.action==='apply'){
-        if(body.website)return json({success:true,message:'تم استلام الطلب.'});
+        if(body.website)return json({success:false,error:'تعذر التحقق من الطلب.'},400);
         const applicant=text(body.applicant_name,160),phone=text(body.phone,40),governorate=text(body.governorate,80),requestType=text(body.request_type,80),need=text(body.need_summary,2000);
         if(!applicant||!phone||!governorate||!requestType||!need||!body.consent)return json({success:false,error:'يرجى تعبئة الحقول المطلوبة والموافقة على معالجة الطلب.'},400);
         if(!validPhone(phone))return json({success:false,error:'يرجى إدخال رقم هاتف صحيح.'},400);
-        const amount=Math.max(0,Math.min(100000000000,Number(body.requested_amount||0))); if(!Number.isFinite(amount))return json({success:false,error:'قيمة المبلغ غير صحيحة.'},400);
+        const amount=Number(body.requested_amount||0); if(!Number.isFinite(amount)||amount<0||amount>1000000000)return json({success:false,error:'قيمة المبلغ غير صحيحة.'},400);
+        const documents=body.documents??[];
+        const allowed=['application/pdf','image/png','image/jpeg'];
+        if(!Array.isArray(documents)||documents.length>3||documents.some(d=>!d||typeof d.name!=='string'||d.name.length>120||!allowed.includes(d.type)||typeof d.base64!=='string'||d.base64.length>2796204)||documents.reduce((n,d)=>n+d.base64.length,0)>5592416)return json({success:false,error:'المرفقات غير صالحة. اختر حتى 3 ملفات PDF أو JPG أو PNG، بحد أقصى 2 ميغابايت لكل ملف و4 ميغابايت إجمالاً.'},400);
         const supabaseResponse = await fetch(SUPABASE_URL + '/rest/v1/rpc/support_submit_application', {
           method: 'POST',
           headers: {
@@ -177,7 +181,8 @@ export async function onRequest({request,env}){
             requested_amount: amount,
             family_income: text(body.family_income,500),
             existing_support: text(body.existing_support,1000),
-            document_urls: Array.isArray(body.document_urls) ? body.document_urls.map(v=>text(v,600)).filter(Boolean).slice(0,10) : [],
+            document_urls: Array.isArray(body.document_urls) ? body.document_urls.map(v=>text(v,600)).filter(v=>/^https:\/\/[^\s]+$/i.test(v)).slice(0,10) : [],
+            documents,
             preferred_contact: text(body.preferred_contact,80),
             consent: true
           }})
@@ -187,7 +192,7 @@ export async function onRequest({request,env}){
         try { rpcResult = JSON.parse(responseText); } catch (_) {}
         const applicationCode = rpcResult?.application_code;
         if (!supabaseResponse.ok || rpcResult?.success !== true || typeof applicationCode !== 'string' || !applicationCode.startsWith('MSA-')) {
-          console.error('Supabase support application submission failed', supabaseResponse.status, responseText.slice(0,300));
+          console.error('Supabase support application submission failed', supabaseResponse.status);
           return json({success:false,error:'تعذر حفظ الطلب حالياً. يرجى المحاولة لاحقاً.'},502);
         }
         return json({success:true,application_code:applicationCode,message:'تم استلام طلبك. سيقوم فريق ميدلايف بمراجعته والتواصل معك.'},201);
