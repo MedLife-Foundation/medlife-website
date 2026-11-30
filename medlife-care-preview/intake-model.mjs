@@ -204,5 +204,12 @@ export function addFileMetadata(existing,files){
 export function buildDemoReceipt(data){
  const issue=validateIntake(data); if(issue)return null;
  const route=effectiveRoute(data.route,data.stage);
- return {reference:"DEMO-CARE-001",route,status:"بانتظار الإسناد — محاكاة",attachmentCount:data.files.length};
+ return {reference:"DEMO-CARE-001",route,status:"بانتظار الإسناد — محاكاة",attachmentCount:data.files.length,channel:data.channel==="whatsapp"?"whatsapp":"platform"};
+}
+export function validateDemoIdentity(data){
+ if(!["self","child"].includes(data.identity))return "identity";
+ if(data.privacy!==true)return "privacy";
+ if(!["platform","whatsapp"].includes(data.channel))return "channel";
+ if(data.channel==="whatsapp"&&data.whatsapp!==true)return "whatsapp_consent";
+ return null;
 }
