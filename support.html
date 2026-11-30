@@ -31,7 +31,7 @@ const isActive=c=>['supporting','published'].includes(String(c.status||'').toLow
 function scrollToId(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}
 document.getElementById('heroRequest')?.addEventListener('click',()=>window.location.href='support-request.html');
 document.getElementById('heroCases')?.addEventListener('click',()=>scrollToId('cases'));
-document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.case-section').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.getElementById(btn.dataset.tab)?.classList.add('active');scrollToId('cases');}));
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{window.__medlifeSupportInitialTab=true;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.case-section').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.getElementById(btn.dataset.tab)?.classList.add('active');scrollToId('cases');}));
 const modal=document.getElementById('detailModal'),modalBody=document.getElementById('modalBody'),modalTitle=document.getElementById('modalTitle');
 function showDetails(c){
  trackSupport(c.case_code,'view');
@@ -62,7 +62,9 @@ function renderCases(rows){
  if(completedHeading)completedHeading.innerHTML=completed.length+' حالة · إجمالي المبالغ المسجلة: <strong>'+money(completed.reduce((s,c)=>s+(Number(c.amount_secured)||Number(c.amount_required)||0),0),'SYP')+'</strong>';
  document.querySelector('#completed .demo-banner')?.remove();
  const open=document.getElementById('open');
- open.innerHTML='<div class="section-heading"><h3>حالات بحاجة إلى الدعم</h3><p>الحالات المعتمدة للنشر والتي تحتاج إلى تمويل.</p></div>'+(active.length?'<div class="completed-grid">'+active.map(c=>card(c,all.indexOf(c))).join('')+'</div>':empty('لا توجد حالياً حالات منشورة بحاجة إلى الدعم. ستظهر هنا الحالات التي تعتمدها الإدارة للنشر بعد التحقق والموافقة على الخصوصية.')));
+ open.innerHTML='<div class="section-heading"><h3>حالات بحاجة إلى الدعم</h3><p>الحالات المعتمدة للنشر والتي تحتاج إلى تمويل.</p></div>'+(active.length?'<div class="completed-grid">'+active.map(c=>card(c,all.indexOf(c))).join('')+'</div>':empty('لا توجد حالياً حالات منشورة بحاجة إلى الدعم. ستظهر هنا الحالات التي تعتمدها الإدارة للنشر بعد التحقق والموافقة على الخصوصية.'));
+ if(active.length && !window.__medlifeSupportInitialTab){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='open'));document.querySelectorAll('.case-section').forEach(x=>x.classList.toggle('active',x.id==='open'));}
+ window.__medlifeSupportInitialTab=true;
  const reviewEl=document.getElementById('review');
  reviewEl.innerHTML='<div class="section-heading"><h3>حالات قيد الدراسة</h3><p>لا تُعرض الطلبات الخاصة أو قيد المراجعة للعامة.</p></div>'+empty('لا توجد حالات عامة ضمن هذه الفئة حالياً.');
  const summary=document.querySelector('.numbers-grid');
