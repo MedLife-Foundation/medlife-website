@@ -61,3 +61,4 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .footer{color:var(--ml-navy)}
 @media(max-width:600px){.hero{padding:24px 18px}.panel{padding:16px}.hero-copy h1{font-size:30px}.hero-copy p{font-size:14px}.progress{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.progress li{font-size:11px;padding:9px 4px;line-height:1.7}.top-tabs button{font-size:12px;line-height:1.6}.route-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.route{font-size:13px}.brand small{font-size:10px}.field select{max-width:100%}}
 @media(max-width:360px){.hero-copy h1{font-size:26px}.brand strong{font-size:15px}.header{gap:5px}.tag{font-size:9px}.top-tabs button{font-size:11px}}
+.preview-brand-link{color:inherit;text-decoration:none}
