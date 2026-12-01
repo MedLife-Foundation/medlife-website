@@ -20,3 +20,6 @@
 .ml-care-page .ml-support .ml-eyebrow{color:#ff718d}
 .ml-care-page .ml-btn:focus-visible,.ml-care-page a:focus-visible{outline:2px solid var(--ml-red);outline-offset:4px}
 @media(max-width:700px){.ml-care-page .ml-care-hero{padding-top:22px;padding-bottom:60px}.ml-care-breadcrumb{margin-bottom:17px;font-size:11px}.ml-care-section{padding:46px 0}.ml-care-status{align-items:flex-start;gap:10px;padding:16px}.ml-care-status .ml-kicker{display:none}.ml-care-status-mark{flex-basis:36px;width:36px;height:36px}.ml-care-status-mark svg{width:20px;height:20px}.ml-care-visual .ml-care-logo img{width:min(100%,160px)}.ml-care-page .ml-care-visual{min-height:260px}.ml-care-page .ml-hero h1{font-size:clamp(30px,8.5vw,43px)}}
+
+/* Public patient entry remains disabled until guest intake is verified. */
+#patient-entry .ml-panel button[disabled]{opacity:.58;cursor:not-allowed;pointer-events:none;font:inherit;font-weight:700}#patient-entry{scroll-margin-top:100px}#patient-entry .ml-panel p{margin-bottom:20px}#patient-entry [role=status]{color:#66748b;font-size:.92rem;margin-top:18px}
