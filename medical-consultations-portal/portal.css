@@ -1,1 +1,11 @@
 [hidden]{display:none!important}.brand{text-decoration:none;color:inherit}.portal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.panel button{margin-block:4px}.receipt code{display:block;direction:ltr;overflow-wrap:anywhere;text-align:left;padding:10px;background:#fff;border-radius:8px;user-select:all}.message-box{padding:12px;border:1px solid #dae5ed;border-radius:10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.privacy-copy{white-space:pre-wrap;max-height:300px;overflow:auto;padding:12px;border:1px solid #dae5ed;border-radius:10px}.field select{min-height:46px}.notice{overflow-wrap:anywhere}.hero{background:linear-gradient(120deg,#12203a,#283c5c)}.primary{background:#c9183b;border-color:#c9183b}.receipt strong{display:block}.field input[dir=ltr]{text-align:left}
+/* Keep public patient page independent of the demo hero grid and shared theme. */
+.care-patient-portal .hero{display:block!important;min-height:0!important;padding:26px;isolation:isolate;text-align:right;color:#fff!important}
+.care-patient-portal .hero .eyebrow{display:block;color:#fda4b6!important;font-size:12px;direction:ltr;text-align:right;margin:0 0 8px}
+.care-patient-portal .hero h1{display:block;color:#fff!important;font-size:clamp(26px,5vw,38px);line-height:1.5;margin:0 0 12px;max-width:none}
+.care-patient-portal .hero p{display:block;color:#e2ecf3!important;max-width:640px;margin:0;line-height:1.9;font-size:15px}
+.care-patient-portal .hero:before,.care-patient-portal .hero:after{pointer-events:none}
+.care-patient-portal .panel{min-height:0;padding:22px}
+.care-patient-portal #status h2{font-size:clamp(20px,4vw,26px);line-height:1.6;margin:0 0 8px}
+.care-patient-portal .header{gap:8px}.care-patient-portal .brand{min-width:0}.care-patient-portal .brand small{display:block;line-height:1.5}.care-patient-portal .tag{flex:none;white-space:nowrap}
+@media(max-width:480px){.care-patient-portal .shell{padding:0 12px 20px;margin:16px auto}.care-patient-portal .header{padding:12px}.care-patient-portal .brand strong{font-size:17px}.care-patient-portal .brand small{font-size:10px}.care-patient-portal .brand img{width:36px;height:36px}.care-patient-portal .hero{padding:22px}.care-patient-portal .panel{padding:18px}.care-patient-portal .warning{padding:12px 14px}}

@@ -36,7 +36,21 @@ function statusProjection(v){
  const routes=v.routes.filter(r=>r&&typeof r.id==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(r.id)&&!excluded.has(r.id)&&typeof r.label==="string"&&Number.isSafeInteger(r.version)&&r.version>0).map(r=>({id:r.id,label:r.label,version:r.version}));
  return {intake_open:intake,workspace_open:v.workspace_open,routes:intake?routes:[],consent_version:intake?v.consent_version:null,privacy_text:intake?v.privacy_text:null};
 }
-export async function handleGuest(request,env){
+// A public, read-only status check is distinct from the private clinical bridge.
+const STATUS_URL="https://ftvjakwogxdlxxbpfydf.supabase.co/rest/v1/rpc/medlife_care_public_status";
+const STATUS_PUBLIC_KEY="sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
+export async function checkPublicStatus(fetcher=fetch){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+ try{
+ const r=await fetcher(STATUS_URL,{method:"POST",headers:{apikey:STATUS_PUBLIC_KEY,"Content-Type":"application/json","Accept":"application/json"},body:"{}",redirect:"error",signal:controller.signal,cache:"no-store"});
+ if(!r.ok)return {...closed(),connection:"unavailable"};
+ const d=await readLimited(r.body,64000);
+ if(!d||typeof d.intake_open!=="boolean"||typeof d.workspace_open!=="boolean"||!Array.isArray(d.routes))return {...closed(),connection:"unavailable"};
+ // Never grant intake or reveal route/consent data from the old public portal.
+ return {...closed(),connection:"status_only"};
+ }catch{return {...closed(),connection:"unavailable"};}finally{clearTimeout(timeout);}
+}
+export async function handleGuest(request,env,statusFetcher=fetch){
  const url=new URL(request.url);
  if(!ORIGINS.has(url.origin)||url.search)return json({error:"Unavailable"},403);
  if(request.method!=="POST")return json({error:"Method not allowed"},405);
@@ -44,7 +58,7 @@ export async function handleGuest(request,env){
  let v;try{v=parseRequest(await readLimited(request.body));}catch{return json({error:"Invalid request"},400);}
  if(!v)return json({error:"Invalid request"},400);
  // The isolated service performs both rate limiting and database authentication.
- if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
+ if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
  if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
  const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Unavailable"},503);
  try{

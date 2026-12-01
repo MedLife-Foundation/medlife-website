@@ -14,5 +14,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --input-type=module -e "import('./functions/api/care-guest.js').then(m=>{if(typeof m.onRequest!=='function')process.exit(1)})"
-      - run: node --check medical-consultations-portal/portal.mjs
+      - run: node --check medical-consultations-portal/portal.js
       - run: node --test scripts/care-guest-gateway.test.mjs
