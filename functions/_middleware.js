@@ -1,51 +1,35 @@
 const CMS_SUPABASE_URL = "https://ftvjakwogxdlxxbpfydf.supabase.co";
 const CMS_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
-function normalizeSiteNavScripts(html) {
-  let found = false;
-  return String(html || "").replace(/<script\b[^>]*src=["'][^"']*\/site-nav\.js(?:\?[^"']*)?["'][^>]*><\/script>/gi, tag => {
-    if (found) return "";
-    found = true;
-    return tag.replace(/src=["'][^"']*\/site-nav\.js(?:\?[^"']*)?["']/i, 'src="/site-nav.js?v=20261026-occasions"');
-  });
+const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-shared-nav" defer></script>';
+
+function publicPath(pathname) {
+  return pathname.toLowerCase().replace(/\/+$/, "").replace(/\.html$/, "").replace(/\/index$/, "") || "/";
 }
 
 const PUBLIC_HEADER_ROUTES = new Set([
-  "/",
-  "/index.html",
-  "/about-medlife.html",
-  "/about-medlife-foundation.html",
-  "/about-medlife/index.html",
-  "/articles.html",
-  "/article-reader-v6.html",
-  "/article-reader-v7.html",
-  "/article-reader-v8.html",
-  "/forum.html",
-  "/forum-v2.html",
-  "/forum-v3.html",
-  "/gallery.html",
-  "/initiatives-gallery.html",
-  "/occasions.html",
-  "/support.html",
-  "/support-request.html",
-  "/support-donation.html",
-  "/contact.html",
-  "/contact-page.html",
-  "/join-options.html",
-  "/join-us.html",
-  "/login.html",
-  "/forgot-password.html",
-  "/reset-password.html",
-  "/new-member.html",
-  "/member-join.html",
-  "/members.html",
-  "/submit-article.html",
-  "/submit-article-v2.html",
-  "/submit-article-v3.html",
-  "/submit-article-v4.html",
-  "/submit-article-v5.html",
-  "/submit-article-v6.html",
-  "/submit-article-v6/index.html"
+  "/", "/about-medlife", "/about-medlife-foundation", "/articles",
+  "/article-reader-v6", "/article-reader-v7", "/article-reader-v8",
+  "/forum", "/forum-v2", "/forum-v3", "/gallery", "/initiatives-gallery", "/occasions",
+  "/support", "/support-request", "/support-donation", "/contact", "/contact-page",
+  "/join-options", "/join-us", "/joinwithus", "/current-member", "/member-join", "/members",
+  "/login", "/forgot-password", "/reset-password",
+  "/submit-article", "/submit-article-v2", "/submit-article-v3", "/submit-article-v4",
+  "/submit-article-v5", "/submit-article-v6", "/medical-consultations"
 ]);
+
+function hasPublicHeader(path) {
+  return PUBLIC_HEADER_ROUTES.has(path) || /^\/(articles|activities|pages)\/[^/]+$/.test(path);
+}
+
+function appendTags(html, markup) {
+  return /<\/body\s*>/i.test(html) ? html.replace(/<\/body\s*>/i, tag => markup + tag) : html + markup;
+}
+
+function ensureSiteNav(html) {
+  const pattern = /<script\b[^>]*\bsrc\s*=\s*(["'])(?:[^"']*\/)?site-nav\.js(?:\?[^"']*)?\1[^>]*>\s*<\/script>/gi;
+  return appendTags(html.replace(pattern, ""), SITE_NAV_SCRIPT);
+}
+
 const CMS_LEGACY_ROUTES = new Set([
   "/about-medlife.html",
   "/support.html",
@@ -108,14 +92,15 @@ export async function onRequest(context) {
   try {
     response = await context.next();
     const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('text/html')) return response;
+    if (!response.ok || context.request.method === 'HEAD' || !contentType.includes('text/html')) return response;
 
-    const path = new URL(context.request.url).pathname.toLowerCase();
-    const isArticlesLibrary = path === '/articles' || path === '/articles/' || path.endsWith('/articles.html');
-    const isArticlesAdmin = path === '/articles-admin' || path === '/articles-admin/' || path.endsWith('/articles-admin.html');
-    const isArticleReader = path === '/article-reader-v5.html' || path.startsWith('/articles/');
-    const isSupportPage = path === '/support' || path === '/support/' || path === '/support.html';
-    const isContactPage = path === '/contact' || path === '/contact/' || path === '/contact.html';
+    const path = url.pathname.toLowerCase();
+    const route = publicPath(path);
+    const isArticlesLibrary = route === '/articles';
+    const isArticlesAdmin = route === '/articles-admin';
+    const isArticleReader = route === '/article-reader-v5' || route.startsWith('/articles/');
+    const isContactPage = route === '/contact';
+    const isPublic = hasPublicHeader(route) || isArticleReader;
     const isManagedCmsRoute = CMS_LEGACY_ROUTES.has(path);
 
     if (isArticlesAdmin) {
@@ -142,7 +127,7 @@ export async function onRequest(context) {
       return new Response(html,{status:response.status,statusText:response.statusText,headers});
     }
 
-    if (!isArticlesLibrary && !isArticleReader && !isSupportPage && !isContactPage && !isManagedCmsRoute && !PUBLIC_HEADER_ROUTES.has(path)) return response;
+    if (!isPublic && !isManagedCmsRoute) return response;
 
     let html = await response.text();
 
@@ -158,34 +143,24 @@ export async function onRequest(context) {
       html = String(managedPage.row.body || "");
     }
 
-    // Always use the current navigation script version when a managed page
-    // already contains a previous site-nav reference.
-    html = normalizeSiteNavScripts(html);
-
     const tags = [];
     if (isArticlesLibrary) tags.push('<script src="/articles-library-canonical.js?v=20260901-2" defer></script>');
     if (isArticleReader) tags.push('<script src="/article-reader-rich-content.js?v=20260828-1" defer></script>');
-    if (isSupportPage && !html.includes('/site-nav.js')) tags.push('<script src="/site-nav.js?v=20261026-occasions" defer></script>');
     if (isContactPage) {
       const earlyStyle = '<style id="medlife-contact-no-flash">body>header.hero,body>main.wrap{visibility:hidden!important;opacity:0!important}</style>';
       html = html.includes('</head>') ? html.replace('</head>', `${earlyStyle}</head>`) : `${earlyStyle}${html}`;
       tags.push('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">');
       tags.push('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" defer></script>');
-      tags.push('<script src="/contact-page-v11.js?v=20261102-contact11-3" defer></script>');
+      html = html.replace(/<script\b[^>]*\bsrc=["']\/contact-page-v11\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>/gi, '');
+      tags.push('<script src="/contact-page-v11.js?v=20261201-shared-nav" defer></script>');
       tags.push('<script src="/contact-complaints-modal.js?v=20261102-13" defer></script>');
     }
-    if (PUBLIC_HEADER_ROUTES.has(path) && !isContactPage && !html.includes('/site-nav.js')) {
-      tags.push('<script src="/site-nav.js?v=20261026-occasions" defer></script>');
-    }
-
-    const marker = tags.join('');
-    if (marker) {
-      const alreadyHasAll = tags.every(tag => {
-        const src = tag.match(/(?:src|href)="([^"]+)/)?.[1] || '';
-        return src && html.includes(src);
-      });
-      if (!alreadyHasAll) html = html.includes('</body>') ? html.replace('</body>', marker + '</body>') : html + marker;
-    }
+    const missingTags = tags.filter(tag => {
+      const src = tag.match(/(?:src|href)="([^"]+)/)?.[1];
+      return src && !html.includes(src);
+    });
+    if (missingTags.length) html = appendTags(html, missingTags.join(''));
+    if (isPublic) html = ensureSiteNav(html);
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
