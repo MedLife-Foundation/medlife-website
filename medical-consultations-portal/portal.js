@@ -20,7 +20,10 @@ async function init(){
  try{const s=await api("status");if(!s||typeof s.intake_open!=="boolean"||typeof s.workspace_open!=="boolean"||!Array.isArray(s.routes))throw Error("Invalid");
  service=s;const open=s.intake_open&&s.workspace_open&&s.routes.length>0&&typeof s.privacy_text==="string"&&s.privacy_text.trim().length>=100&&typeof s.consent_version==="string";
  status.replaceChildren(el("h2",open?"أهلاً بك في MedLife Care":"الخدمة قيد التجهيز"),el("p",open?"لا تحتاج إلى حساب. احتفظ برمز المتابعة السري الخاص بك.":"استقبال الاستشارات الفعلية غير متاح حالياً. لا تدخل أو ترسل معلومات صحية إلى قنوات غير معتمدة."));
- if(!open&&s.connection==="status_only")status.append(el("p","تم التحقق من حالة الخدمة. إرسال الطلبات غير مفعّل.","muted"));
+ if(!open){
+  const connectionText=s.connection==="verified"?"تم التحقق من الاتصال الآمن. استقبال الطلبات بانتظار اعتماد الإطلاق.":s.connection==="status_only"?"تم التحقق من حالة الخدمة؛ الاتصال الخاص لم يكتمل.":"تعذر التحقق من الاتصال الخاص. يرجى إعادة المحاولة لاحقاً.";
+  status.append(el("p",connectionText,"muted"));
+ }
  newBtn.hidden=!open;trackBtn.hidden=!s.workspace_open;tabs.hidden=!open&&!s.workspace_open;
  if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
  }catch{status.replaceChildren(el("h2","تعذر التحقق من جاهزية الخدمة"),el("p","لم يتم فتح نموذج الاستشارة."),button("إعادة المحاولة",init,"secondary"));}
