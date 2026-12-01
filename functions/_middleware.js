@@ -1,6 +1,6 @@
 const CMS_SUPABASE_URL = "https://ftvjakwogxdlxxbpfydf.supabase.co";
 const CMS_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
-const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-shared-nav" defer></script>';
+const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-image-perf" defer></script>';
 
 function publicPath(pathname) {
   return pathname.toLowerCase().replace(/\/+$/, "").replace(/\.html$/, "").replace(/\/index$/, "") || "/";
