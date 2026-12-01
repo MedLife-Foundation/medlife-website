@@ -43,16 +43,14 @@ export async function handleGuest(request,env){
  if(request.headers.get("origin")!==url.origin||!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")||""))return json({error:"Invalid request"},403);
  let v;try{v=parseRequest(await readLimited(request.body));}catch{return json({error:"Invalid request"},400);}
  if(!v)return json({error:"Invalid request"},400);
- // This is an additional deployment gate, not a substitute for upstream checks.
- if(env?.CARE_GUEST_RELEASE!=="approved"||typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
- // Mandatory rate limiter binding: never fall back to unlimited requests.
- if(typeof env.CARE_GUEST_LIMITER?.limit!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
+ // The isolated service performs both rate limiting and database authentication.
+ if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
+ if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
  const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Unavailable"},503);
  try{
-  const limit=await env.CARE_GUEST_LIMITER.limit({key:ip+":"+v.action});if(!limit.success)return json({error:"Try later"},429);
-  const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)}));
+  const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json","X-Care-Client-IP":ip},body:JSON.stringify(v)}));
   if(!upstream.ok)return v.action==="status"?json(closed()):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
   const result=await readLimited(upstream.body,262144);
-  return v.action==="status"?json(statusProjection(result)):json(result);
+  return v.action==="status"?json({...statusProjection(result),connection:result?.connection==="verified"?"verified":"unavailable"}):json(result);
  }catch{return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);}
 }

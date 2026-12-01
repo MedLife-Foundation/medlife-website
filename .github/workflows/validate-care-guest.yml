@@ -1,7 +1,7 @@
 name: Validate account-free Care portal
 on:
   push:
-    paths: ['medical-consultations-portal/**','functions/api/care-guest.js','functions/lib/care-guest-gateway.mjs','scripts/care-guest-gateway.test.mjs','.github/workflows/validate-care-guest.yml']
+    paths: ['medical-consultations-portal/**','functions/api/care-guest.js','functions/lib/care-guest-gateway.mjs','workers/care-guest-bridge/**','scripts/care-guest-gateway.test.mjs','.github/workflows/validate-care-guest.yml']
   workflow_dispatch:
 permissions:
   contents: read
