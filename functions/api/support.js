@@ -134,7 +134,13 @@ function cleanCase(x,docs=[]){
     documents:docs.filter(d=>d.public!==0)};
 }
 function text(v,max=5000){return String(v??'').trim().slice(0,max)}
-function validPhone(v){return /^[+0-9()\-\s]{7,25}$/.test(String(v||'').trim())}
+function normalizePhone(value) {
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';
+  return text(value, 40).replace(/[٠-٩۰-۹]/g, digit => String(arabicDigits.indexOf(digit) % 10));
+}
+function validPhone(value) {
+  return /^[+0-9() -]{7,25}$/.test(value) && value.replace(/\D/g, '').length >= 7;
+}
 
 export async function onRequest({request,env}){
   try{
@@ -164,13 +170,14 @@ export async function onRequest({request,env}){
         const res=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+(engagement?'support_record_engagement':'support_submit_contribution'),{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)});
         const data=await res.json().catch(()=>null);
         if(engagement)return json({success:res.ok&&data===true},res.ok&&data===true?200:400);
+        if(res.status===409&&data?.code==='23505'&&data.message?.includes('support_unique_active_transfer_reference'))return json({success:false,error:'يوجد إشعار مسجّل لمرجع التحويل نفسه. تواصل مع ميدلايف إذا كنت بحاجة إلى متابعته.'},409);
         if(!res.ok||data?.success!==true||!/^MSC-[0-9]{8}-[A-F0-9]{6}$/.test(data.contribution_code||''))return json({success:false,error:'تعذر تسجيل إشعار التحويل. تحقق من البيانات وتوفر الحالة أو تواصل معنا.'},400);
         return json({success:true,contribution_code:data.contribution_code},201);
       }
       if(body.action==='apply'){
         if(body.website)return json({success:false,error:'تعذر التحقق من الطلب.'},400);
-        const applicant=text(body.applicant_name,160),phone=text(body.phone,40),governorate=text(body.governorate,80),requestType=text(body.request_type,80),need=text(body.need_summary,2000);
-        if(!applicant||!phone||!governorate||!requestType||!need||!body.consent)return json({success:false,error:'يرجى تعبئة الحقول المطلوبة والموافقة على معالجة الطلب.'},400);
+        const applicant=text(body.applicant_name,160),phone=normalizePhone(body.phone),governorate=text(body.governorate,80),requestType=text(body.request_type,80),need=text(body.need_summary,2000);
+        if(applicant.length<3||!phone||governorate.length<2||requestType.length<2||need.length<10||body.consent!==true)return json({success:false,error:'يرجى تعبئة الحقول المطلوبة والموافقة على معالجة الطلب. اكتب الاسم بثلاثة أحرف على الأقل واشرح الحاجة بعشرة أحرف على الأقل.'},400);
         if(!validPhone(phone))return json({success:false,error:'يرجى إدخال رقم هاتف صحيح.'},400);
         const amount=Number(body.requested_amount||0); if(!Number.isFinite(amount)||amount<0||amount>1000000000)return json({success:false,error:'قيمة المبلغ غير صحيحة.'},400);
         const documents=body.documents??[];
@@ -209,7 +216,7 @@ export async function onRequest({request,env}){
         let rpcResult = null;
         try { rpcResult = JSON.parse(responseText); } catch (_) {}
         const applicationCode = rpcResult?.application_code;
-        if (!supabaseResponse.ok || rpcResult?.success !== true || typeof applicationCode !== 'string' || !applicationCode.startsWith('MSA-')) {
+        if (!supabaseResponse.ok || rpcResult?.success !== true || !/^MSA-[0-9]{8}-[A-F0-9]{6}$/.test(applicationCode || '')) {
           console.error('Supabase support application submission failed', supabaseResponse.status);
           return json({success:false,error:'تعذر حفظ الطلب حالياً. يرجى المحاولة لاحقاً.'},502);
         }

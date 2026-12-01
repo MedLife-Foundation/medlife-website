@@ -21,7 +21,7 @@ const RESOURCES = {
   support: {
     table: "public_site_support_cases",
     select: "source_id,case_code,subject,summary,category,status,priority,description,governorate,areas,support_type,start_date,end_date,progress_stage,public_status_note,amount_required,amount_secured,currency,public_url,documents_verified,created_at,updated_at",
-    order: "created_at.desc"
+    order: "created_at.desc,source_id.asc"
   },
   support_payment_methods: {
     table: "support_payment_methods",
@@ -2569,9 +2569,14 @@ async function fetchResource(resource, url) {
   }
   if (resource === "support") {
     const status = url.searchParams.get("status");
-    if (status) query.set("status", "eq." + status);
+    query.set("status", status ? "eq." + status : "in.(published,supporting,closed)");
     const caseCode = url.searchParams.get("case_code");
     if (caseCode) query.set("case_code", "eq." + cleanText(caseCode, 80));
+    const offset = Number(url.searchParams.get("offset"));
+    if (Number.isSafeInteger(offset) && offset > 0) query.set("offset", String(offset));
+  }
+  if (resource === "support_payment_methods") {
+    query.set("is_active", "eq.true");
   }
   if (resource === "volunteer_recruitment") {
     query.set("id", "eq.1");
