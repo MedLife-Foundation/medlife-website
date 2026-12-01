@@ -143,11 +143,76 @@
     radial-gradient(circle at 74% 89%, #f4ca8f90 0 1px, transparent 2.5px);
 }
 
-.ml-holiday-active .ml-hero-visual .ml-holiday-tree {
+.ml-holiday-tree-frame {
+  --tree-light: #fff7db 0 1px, #ffd388bd 2px, #ffbd593d 4px, transparent 8px;
+  position: relative;
+  isolation: isolate;
   width: min(85%, 400px);
+}
+
+.ml-holiday-active .ml-hero-visual .ml-holiday-tree {
+  display: block;
+  width: 100%;
   height: auto;
+  z-index: 0;
   animation: none;
   filter: drop-shadow(0 24px 25px #080d1c80);
+}
+
+.ml-holiday-tree-frame::before,
+.ml-holiday-tree-frame::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .62;
+}
+
+.ml-holiday-tree-frame::before {
+  background:
+    radial-gradient(ellipse 7% 1% at 50% 5.6%, #fff7d29b, transparent),
+    radial-gradient(ellipse 3% 3.4% at 50% 5.6%, #ffe4ab9e, transparent),
+    radial-gradient(circle at 52% 22%, var(--tree-light)),
+    radial-gradient(circle at 50% 36%, var(--tree-light)),
+    radial-gradient(circle at 37% 45%, var(--tree-light)),
+    radial-gradient(circle at 65% 48%, var(--tree-light)),
+    radial-gradient(circle at 27% 56%, var(--tree-light)),
+    radial-gradient(circle at 70% 65%, var(--tree-light)),
+    radial-gradient(circle at 32% 72%, var(--tree-light)),
+    radial-gradient(circle at 79% 75%, var(--tree-light)),
+    radial-gradient(circle at 49% 83%, var(--tree-light));
+}
+
+.ml-holiday-tree-frame::after {
+  background:
+    radial-gradient(circle at 45% 20%, var(--tree-light)),
+    radial-gradient(circle at 57% 28%, var(--tree-light)),
+    radial-gradient(circle at 63% 34%, var(--tree-light)),
+    radial-gradient(circle at 43% 41%, var(--tree-light)),
+    radial-gradient(circle at 56% 54%, var(--tree-light)),
+    radial-gradient(circle at 76% 62%, var(--tree-light)),
+    radial-gradient(circle at 26% 66%, var(--tree-light)),
+    radial-gradient(circle at 56% 73%, var(--tree-light)),
+    radial-gradient(circle at 71% 79%, var(--tree-light)),
+    radial-gradient(circle at 15% 83%, var(--tree-light));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ml-holiday-tree-frame::before { animation: ml-holiday-tree-glow 4.8s ease-in-out; }
+  .ml-holiday-tree-frame::after { animation: ml-holiday-tree-glow 4.8s ease-in-out reverse; }
+  .ml-holiday-sparkles { animation: ml-holiday-star-drift 4.8s ease-out; }
+}
+
+@keyframes ml-holiday-tree-glow {
+  0%, 100% { opacity: .62; }
+  32% { opacity: 1; }
+  68% { opacity: .18; }
+}
+
+@keyframes ml-holiday-star-drift {
+  from { opacity: .42; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .ml-holiday-countdown {
@@ -240,7 +305,10 @@
     margin-block-start: 8px;
   }
   .ml-holiday-active .ml-hero-visual { grid-area: 1 / 2 / 4 / 3; }
-  .ml-holiday-active .ml-hero-visual .ml-holiday-tree { width: min(100%, 160px); }
+  .ml-holiday-tree-frame {
+    --tree-light: #fff7db 0 .6px, #ffd388bd 1.5px, #ffbd593d 3px, transparent 5px;
+    width: min(100%, 160px);
+  }
   .ml-holiday-art::before { box-shadow: 0 0 0 10px #f4ce8b0b, 0 0 0 20px #f4ce8b08; }
   .ml-holiday-units strong { font-size: 23px; }
 }

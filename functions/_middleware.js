@@ -2,7 +2,7 @@ const CMS_SUPABASE_URL = "https://ftvjakwogxdlxxbpfydf.supabase.co";
 const CMS_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
 const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-image-perf" defer></script>';
 const HOLIDAY_THEME_ASSETS =
-  '<link rel="stylesheet" href="/site-holiday.css?v=20261201-site">' +
+  '<link rel="stylesheet" href="/site-holiday.css?v=20261202-lights">' +
   '<script src="/js/homepage-holiday.js?v=20261201-site" defer></script>';
 
 function publicPath(pathname) {
