@@ -153,6 +153,7 @@
 .ml-holiday-countdown {
   max-width: 380px;
   margin-block-start: 23px;
+  font-family: system-ui, sans-serif;
 }
 
 .ml-holiday-countdown-heading {
@@ -203,6 +204,8 @@
   margin: 19px 0 0;
   color: var(--holiday-gold);
   font-weight: 800;
+  text-align: right;
+  font-family: system-ui, sans-serif;
 }
 
 @media (max-width: 760px) {

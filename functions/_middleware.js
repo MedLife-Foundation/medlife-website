@@ -1,6 +1,9 @@
 const CMS_SUPABASE_URL = "https://ftvjakwogxdlxxbpfydf.supabase.co";
 const CMS_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
 const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-image-perf" defer></script>';
+const HOLIDAY_THEME_ASSETS =
+  '<link rel="stylesheet" href="/site-holiday.css?v=20261201-site">' +
+  '<script src="/js/homepage-holiday.js?v=20261201-site" defer></script>';
 
 function publicPath(pathname) {
   return pathname.toLowerCase().replace(/\/+$/, "").replace(/\.html$/, "").replace(/\/index$/, "") || "/";
@@ -28,6 +31,15 @@ function appendTags(html, markup) {
 function ensureSiteNav(html) {
   const pattern = /<script\b[^>]*\bsrc\s*=\s*(["'])(?:[^"']*\/)?site-nav\.js(?:\?[^"']*)?\1[^>]*>\s*<\/script>/gi;
   return appendTags(html.replace(pattern, ""), SITE_NAV_SCRIPT);
+}
+
+function ensureHolidayTheme(html) {
+  const stylesheet = /<link\b[^>]*\bhref\s*=\s*(["'])(?:[^"']*\/)?site-holiday\.css(?:\?[^"']*)?\1[^>]*>/gi;
+  const script = /<script\b[^>]*\bsrc\s*=\s*(["'])(?:[^"']*\/)?homepage-holiday\.js(?:\?[^"']*)?\1[^>]*>\s*<\/script>/gi;
+  const clean = html.replace(stylesheet, "").replace(script, "");
+  return /<\/head\s*>/i.test(clean)
+    ? clean.replace(/<\/head\s*>/i, end => HOLIDAY_THEME_ASSETS + end)
+    : HOLIDAY_THEME_ASSETS + clean;
 }
 
 const CMS_LEGACY_ROUTES = new Set([
@@ -160,7 +172,7 @@ export async function onRequest(context) {
       return src && !html.includes(src);
     });
     if (missingTags.length) html = appendTags(html, missingTags.join(''));
-    if (isPublic) html = ensureSiteNav(html);
+    if (isPublic) html = ensureHolidayTheme(ensureSiteNav(html));
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
