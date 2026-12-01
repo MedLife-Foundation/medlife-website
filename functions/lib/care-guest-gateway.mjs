@@ -1,0 +1,58 @@
+// Same-origin guest portal adapter. No secrets, patient data or tokens in logs.
+// A private CARE_GUEST_API service binding must be independently provisioned,
+// tested, rate limited and explicitly approved before accepting real requests.
+const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const token=/^[0-9a-f]{64}$/;
+const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp"]);
+const excluded=new Set(["gynecology","obstetrics","pediatrics","emergency"]);
+const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
+async function readLimited(stream,max=80000){
+ if(!stream)throw Error("Missing body");
+ const reader=stream.getReader(),parts=[];let n=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max){await reader.cancel();throw Error("Too large");}parts.push(value);}}
+ finally{reader.releaseLock();}
+ const bytes=new Uint8Array(n);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
+ return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
+export function parseRequest(v){
+ if(!v||typeof v!=="object"||Array.isArray(v)||!actions.has(v.action)||!v.payload||typeof v.payload!=="object"||Array.isArray(v.payload))return null;
+ const keys=Object.keys(v);if(keys.some(k=>!["action","reference","token","payload"].includes(k)))return null;
+ if(v.action==="status"||v.action==="questionnaire"){
+  if("reference" in v||"token" in v)return null;
+  if(v.action==="status"&&Object.keys(v.payload).length===0)return v;
+  if(v.action==="questionnaire"&&Object.keys(v.payload).length===1&&typeof v.payload.routeId==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(v.payload.routeId)&&!excluded.has(v.payload.routeId))return v;
+  return null;
+ }
+ if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
+ if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||excluded.has(v.payload.routeId))return null;return v;}
+ if(v.action==="reply")return Object.keys(v.payload).length===1&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=1&&v.payload.body.trim().length<=12000?v:null;
+ return Object.keys(v.payload).length===0?v:null;
+}
+function statusProjection(v){
+ if(!v||v.guest_open!==true||typeof v.intake_open!=="boolean"||typeof v.workspace_open!=="boolean"||!Array.isArray(v.routes)||v.routes.length>22)return closed();
+ const intake=v.intake_open&&v.workspace_open&&typeof v.consent_version==="string"&&v.consent_version.length>0&&typeof v.privacy_text==="string"&&v.privacy_text.trim().length>=100;
+ const routes=v.routes.filter(r=>r&&typeof r.id==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(r.id)&&!excluded.has(r.id)&&typeof r.label==="string"&&Number.isSafeInteger(r.version)&&r.version>0).map(r=>({id:r.id,label:r.label,version:r.version}));
+ return {intake_open:intake,workspace_open:v.workspace_open,routes:intake?routes:[],consent_version:intake?v.consent_version:null,privacy_text:intake?v.privacy_text:null};
+}
+export async function handleGuest(request,env){
+ const url=new URL(request.url);
+ if(!ORIGINS.has(url.origin)||url.search)return json({error:"Unavailable"},403);
+ if(request.method!=="POST")return json({error:"Method not allowed"},405);
+ if(request.headers.get("origin")!==url.origin||!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")||""))return json({error:"Invalid request"},403);
+ let v;try{v=parseRequest(await readLimited(request.body));}catch{return json({error:"Invalid request"},400);}
+ if(!v)return json({error:"Invalid request"},400);
+ // This is an additional deployment gate, not a substitute for upstream checks.
+ if(env?.CARE_GUEST_RELEASE!=="approved"||typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
+ // Mandatory rate limiter binding: never fall back to unlimited requests.
+ if(typeof env.CARE_GUEST_LIMITER?.limit!=="function")return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);
+ const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Unavailable"},503);
+ try{
+  const limit=await env.CARE_GUEST_LIMITER.limit({key:ip+":"+v.action});if(!limit.success)return json({error:"Try later"},429);
+  const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)}));
+  if(!upstream.ok)return v.action==="status"?json(closed()):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
+  const result=await readLimited(upstream.body,262144);
+  return v.action==="status"?json(statusProjection(result)):json(result);
+ }catch{return v.action==="status"?json(closed()):json({error:"Service unavailable"},503);}
+}

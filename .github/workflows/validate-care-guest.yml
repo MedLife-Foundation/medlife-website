@@ -1,0 +1,17 @@
+name: Validate account-free Care portal
+on:
+  push:
+    paths: ['medical-consultations-portal/**','functions/api/care-guest.js','functions/lib/care-guest-gateway.mjs','scripts/care-guest-gateway.test.mjs','.github/workflows/validate-care-guest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check medical-consultations-portal/portal.mjs
+      - run: node --test scripts/care-guest-gateway.test.mjs
