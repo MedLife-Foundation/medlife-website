@@ -63,6 +63,7 @@ export async function handleGuest(request,env,statusFetcher=fetch){
  const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Unavailable"},503);
  try{
   const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json","X-Care-Client-IP":ip},body:JSON.stringify(v)}));
+  if(upstream.status===429)return json({error:"Try later"},429);
   if(!upstream.ok)return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
   const result=await readLimited(upstream.body,262144);
   return v.action==="status"?(result?.connection==="verified"?json({...statusProjection(result),connection:"verified"}):json(await checkPublicStatus(statusFetcher))):json(result);
