@@ -27,7 +27,8 @@ export async function onRequestGet() {
             name,
             path,
             category: categorize(name),
-            url: "/" + path.split("/").map(encodeURIComponent).join("/")
+            url: "/" + path.split("/").map(encodeURIComponent).join("/"),
+            ...(path === "images/image.png" ? {thumbnail_url: "/images/medlife-gallery-cover.webp"} : {})
         };
     };
 

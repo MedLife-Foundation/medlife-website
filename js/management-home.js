@@ -121,13 +121,22 @@
       if (!url) return null;
       const card = make("article", "ml-gallery-card");
       const img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
       img.src = url;
       img.alt = text(item?.alt || item?.title || "صورة من ميدلايف");
-      img.loading = "lazy";
+      const picture = document.createElement("picture");
+      if (url === new URL("/images/image.png", location.origin).href) {
+        const source = document.createElement("source");
+        source.type = "image/webp";
+        source.srcset = "/images/medlife-gallery-cover.webp";
+        picture.append(source);
+      }
+      picture.append(img);
       const overlay = make("div", "ml-gallery-overlay");
       overlay.append(make("h3", "", item?.title));
       overlay.append(make("p", "", item?.text));
-      card.append(img, overlay);
+      card.append(picture, overlay);
       return card;
     });
 

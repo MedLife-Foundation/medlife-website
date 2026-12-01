@@ -148,7 +148,7 @@
     header.innerHTML = `
       <div class="medlife-global-wrap">
         <a class="medlife-global-brand" href="/" aria-label="مؤسسة ميدلايف — الرئيسية">
-          <img src="/logo.PNG" alt="مؤسسة ميدلايف">
+          <picture><source srcset="/images/medlife-logo.webp" type="image/webp"><img src="/logo.PNG" width="500" height="474" alt="مؤسسة ميدلايف"></picture>
         </a>
         <nav class="medlife-global-nav" aria-label="التنقل الرئيسي"></nav>
         <div class="medlife-global-actions" aria-label="إجراءات العضوية"></div>
@@ -272,7 +272,7 @@
       style.textContent = `
         .medlife-global-header{position:sticky;top:0;z-index:2500;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid #e5eaf1;box-shadow:0 8px 24px rgba(21,29,54,.07)}
         .medlife-global-wrap{width:min(1320px,calc(100% - 28px));min-height:72px;margin:auto;display:flex;align-items:center;gap:16px}
-        .medlife-global-brand{flex:0 0 auto;display:flex;align-items:center;text-decoration:none;margin-inline-end:2px}.medlife-global-brand img{height:48px;width:auto;display:block;object-fit:contain}
+        .medlife-global-brand{flex:0 0 auto;display:flex;align-items:center;text-decoration:none;margin-inline-end:2px}.medlife-global-brand picture{display:contents}.medlife-global-brand img{height:48px;width:auto;display:block;object-fit:contain}
         .medlife-global-nav{overflow:hidden;flex:1 1 auto;display:flex;align-items:stretch;justify-content:center;gap:2px;min-width:0;min-height:72px}
         .medlife-global-nav a{flex:none;position:relative;display:flex;align-items:center;padding:0 10px;color:#151d36;text-decoration:none;font:800 12px Cairo,sans-serif;white-space:nowrap;transition:color .2s ease,background .2s ease}
         .medlife-global-nav a::after{content:"";position:absolute;left:10px;right:10px;bottom:9px;height:2px;border-radius:999px;background:#ff2a54;transform:scaleX(0);transition:transform .22s ease}

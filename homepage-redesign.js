@@ -4,7 +4,36 @@
     const meta={health:['الحملات الصحية','حضور ميدلايف في التوعية والخدمات الصحية.'],humanitarian:['الأنشطة الإنسانية','مبادرات إنسانية تضع احتياجات الناس أولاً.'],training:['التدريب والتعليم','بناء المعرفة والمهارات لدى المتطوعين والمجتمع.'],community:['المبادرات المجتمعية','تعاون تطوعي يصنع أثراً مستداماً في المجتمع.']};
     fetch('/api/gallery',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
       if(!d?.success||!Array.isArray(d.images)||!d.images.length)throw Error('empty');
-      box.innerHTML=d.images.filter(x=>x?.url).slice(0,12).map((x,i)=>{const key=meta[x.category]?x.category:['health','humanitarian','training','community'][i%4],m=meta[key];return `<article class="ml-gallery-card"><img src="${x.url}" alt="${m[0]}" loading="lazy"><div class="ml-gallery-overlay"><h3>${m[0]}</h3><p>${m[1]}</p></div></article>`}).join('');
+      const cards = d.images.filter(item => item?.url).slice(0, 12).map((item, index) => {
+        const fallbackCategories = ['health', 'humanitarian', 'training', 'community'];
+        const [title, description] = meta[item.category] || meta[fallbackCategories[index % fallbackCategories.length]];
+        const card = document.createElement('article');
+        card.className = 'ml-gallery-card';
+        const picture = document.createElement('picture');
+        if (item.thumbnail_url) {
+          const source = document.createElement('source');
+          source.type = 'image/webp';
+          source.srcset = item.thumbnail_url;
+          picture.append(source);
+        }
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.alt = title;
+        img.src = item.url;
+        picture.append(img);
+
+        const overlay = document.createElement('div');
+        overlay.className = 'ml-gallery-overlay';
+        const heading = document.createElement('h3');
+        heading.textContent = title;
+        const caption = document.createElement('p');
+        caption.textContent = description;
+        overlay.append(heading, caption);
+        card.append(picture, overlay);
+        return card;
+      });
+      box.replaceChildren(...cards);
       let i=0;setInterval(()=>{if(document.hidden||box.matches(':hover')||box.children.length<2)return;i=(i+1)%box.children.length;box.scrollTo({left:box.children[i].offsetLeft,behavior:'smooth'})},3500);
     }).catch(()=>{});
   }
