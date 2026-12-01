@@ -60,7 +60,9 @@ export async function handleGuest(request,env,statusFetcher=fetch){
  // The isolated service performs both rate limiting and database authentication.
  if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
  if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
- const ip=request.headers.get("CF-Connecting-IP");if(!ip)return json({error:"Unavailable"},503);
+ const ip=request.headers.get("CF-Connecting-IP");
+ // Without a trusted edge IP, never invoke the private bridge. Only the public readiness check is safe.
+ if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip))return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Unavailable"},503);
  try{
   const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json","X-Care-Client-IP":ip},body:JSON.stringify(v)}));
   if(upstream.status===429)return json({error:"Try later"},429);
