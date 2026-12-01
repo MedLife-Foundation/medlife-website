@@ -1,0 +1,243 @@
+.ml-hero [hidden] {
+  display: none !important;
+}
+
+.ml-hero.ml-holiday-active {
+  --holiday-gold: #f4ca88;
+  --holiday-white: #fff8ec;
+  --holiday-muted: #d5ddeb;
+  --holiday-border: rgba(250, 224, 180, .24);
+  padding-block: clamp(42px, 5vw, 72px) 96px;
+  color: var(--holiday-white);
+  text-align: start;
+  background:
+    radial-gradient(ellipse at 21% 56%, rgba(193, 127, 58, .24), transparent 42%),
+    radial-gradient(ellipse at 96% 10%, rgba(88, 34, 66, .34), transparent 43%),
+    linear-gradient(135deg, #1a2947, #0d162b 72%);
+}
+
+.ml-holiday-active::before,
+.ml-holiday-active::after {
+  display: none;
+}
+
+.ml-holiday-active .ml-hero-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, .87fr);
+  gap: clamp(24px, 5vw, 66px);
+}
+
+.ml-holiday-active .ml-kicker {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--holiday-muted);
+  font-size: 13px;
+}
+
+.ml-holiday-active .ml-holiday-greeting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 13px 0 0;
+  color: var(--holiday-gold);
+  font-size: clamp(15px, 2vw, 19px);
+  font-weight: 900;
+  line-height: 1.55;
+}
+
+.ml-holiday-greeting::before {
+  content: "";
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--holiday-gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 14px #ffd78a80;
+}
+
+.ml-holiday-active h1 {
+  margin-block: 13px 12px;
+  color: var(--holiday-white);
+  font-size: clamp(37px, 5vw, 62px);
+  line-height: 1.32;
+}
+
+.ml-holiday-active h1 span {
+  color: var(--holiday-gold);
+}
+
+.ml-holiday-active .ml-hero-intro {
+  max-width: 510px;
+  margin: 0 0 21px;
+  color: var(--holiday-muted);
+  line-height: 1.8;
+}
+
+.ml-holiday-active .ml-hero-actions {
+  justify-content: start;
+}
+
+.ml-holiday-active .ml-btn-primary {
+  background: #ce2147;
+  box-shadow: 0 10px 30px #cf234c52;
+}
+
+.ml-holiday-active .ml-btn-secondary {
+  border-color: #f9e2be70;
+  background: #ffffff0c;
+  color: var(--holiday-white);
+}
+
+.ml-holiday-active .ml-btn:focus-visible {
+  outline: 2px solid var(--holiday-gold);
+  outline-offset: 4px;
+}
+
+.ml-holiday-active .ml-hero-visual {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ml-holiday-active .ml-hero-visual::before,
+.ml-holiday-active .ml-hero-visual::after {
+  display: none;
+}
+
+.ml-holiday-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  isolation: isolate;
+}
+
+.ml-holiday-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 91%;
+  aspect-ratio: 1;
+  border: 1px solid #f3c58131;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 195, 122, .16), rgba(224, 163, 84, .04) 60%, transparent 76%);
+  box-shadow: 0 0 0 16px #f4ce8b0a, 0 0 0 32px #f4ce8b08;
+}
+
+.ml-holiday-sparkles {
+  position: absolute;
+  z-index: 0;
+  inset: 4% -4%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 27%, #ffdfaa 0 2px, transparent 3px),
+    radial-gradient(circle at 14% 66%, #f6c487a0 0 1px, transparent 2.5px),
+    radial-gradient(circle at 22% 13%, #ffebc4a0 0 1.5px, transparent 3px),
+    radial-gradient(circle at 77% 14%, #f3c38c9e 0 1px, transparent 2.5px),
+    radial-gradient(circle at 93% 29%, #ffe3b1 0 2px, transparent 3px),
+    radial-gradient(circle at 88% 64%, #ffdb9ea0 0 1.5px, transparent 3px),
+    radial-gradient(circle at 74% 89%, #f4ca8f90 0 1px, transparent 2.5px);
+}
+
+.ml-holiday-active .ml-hero-visual .ml-holiday-tree {
+  width: min(85%, 400px);
+  height: auto;
+  animation: none;
+  filter: drop-shadow(0 24px 25px #080d1c80);
+}
+
+.ml-holiday-countdown {
+  max-width: 380px;
+  margin-block-start: 23px;
+}
+
+.ml-holiday-countdown-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-block-end: 8px;
+  color: var(--holiday-muted);
+  font-size: 11px;
+}
+
+.ml-holiday-active .ml-holiday-countdown-heading p {
+  margin: 0;
+  color: var(--holiday-white);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.ml-holiday-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ml-holiday-units > div {
+  display: grid;
+  place-items: center;
+  padding: 8px 3px 6px;
+  border: 1px solid var(--holiday-border);
+  border-radius: 11px;
+  background: rgba(255, 244, 225, .07);
+  color: var(--holiday-muted);
+  font-size: 11px;
+}
+
+.ml-holiday-units strong {
+  color: var(--holiday-gold);
+  font-size: 25px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.32;
+}
+
+.ml-holiday-active .ml-holiday-new-year {
+  margin: 19px 0 0;
+  color: var(--holiday-gold);
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .ml-hero.ml-holiday-active {
+    padding-block: 29px 77px;
+    background:
+      radial-gradient(ellipse at 10% 33%, rgba(210, 139, 69, .19), transparent 54%),
+      linear-gradient(135deg, #1d2a46, #101a30 79%);
+  }
+
+  .ml-holiday-active .ml-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(77px, .52fr);
+    gap: 8px 9px;
+    align-items: center;
+  }
+
+  .ml-holiday-active .ml-hero-copy { display: contents; }
+  .ml-holiday-active .ml-kicker { grid-area: 1 / 1; font-size: 11px; }
+  .ml-holiday-active .ml-holiday-greeting { grid-area: 2 / 1; margin: 0; font-size: 14px; }
+  .ml-holiday-active h1 {
+    grid-area: 3 / 1;
+    margin: 0;
+    font-size: clamp(27px, 7.6vw, 39px);
+    line-height: 1.32;
+  }
+  .ml-holiday-active .ml-hero-intro { grid-area: 4 / 1 / 5 / -1; margin: 5px 0; font-size: 14px; }
+  .ml-holiday-active .ml-hero-actions { grid-area: 5 / 1 / 6 / -1; max-width: none; }
+  .ml-holiday-countdown, .ml-holiday-active .ml-holiday-new-year {
+    grid-area: 6 / 1 / 7 / -1;
+    width: 100%;
+    max-width: none;
+    margin-block-start: 8px;
+  }
+  .ml-holiday-active .ml-hero-visual { grid-area: 1 / 2 / 4 / 3; }
+  .ml-holiday-active .ml-hero-visual .ml-holiday-tree { width: min(100%, 160px); }
+  .ml-holiday-art::before { box-shadow: 0 0 0 10px #f4ce8b0b, 0 0 0 20px #f4ce8b08; }
+  .ml-holiday-units strong { font-size: 23px; }
+}
