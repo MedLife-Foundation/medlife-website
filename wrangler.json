@@ -3,7 +3,9 @@
   "name": "medlife-website",
   "compatibility_date": "2026-08-25",
   "pages_build_output_dir": ".",
-  "ai": { "binding": "AI" },
+  "ai": {
+    "binding": "AI"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -25,6 +27,10 @@
     {
       "binding": "TEAM_API",
       "service": "medlife-team-api"
+    },
+    {
+      "binding": "CARE_GUEST_API",
+      "service": "medlife-care-guest-bridge"
     }
   ]
 }
