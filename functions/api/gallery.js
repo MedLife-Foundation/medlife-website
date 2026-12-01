@@ -1,5 +1,5 @@
-export async function onRequestGet(context) {
-    const OWNER = "Medlifesy";
+export async function onRequestGet() {
+    const OWNER = "MedLife-Foundation";
     const REPOSITORY = "medlife-website";
     const BRANCH = "main";
     const IMAGE_FOLDER = "images";
@@ -13,52 +13,56 @@ export async function onRequestGet(context) {
         return "community";
     };
 
+    const fallbackPaths = [
+        "images/image.png",
+        "images/photo_104@25-11-2024_18-50-27_thumb.jpg",
+        "images/photo_10@16-11-2024_01-51-40_thumb.jpg",
+        "images/photo_12@10-11-2024_02-15-37.jpg",
+        "images/photo_134@05-12-2024_15-35-35_thumb.jpg",
+        "images/photo_135@05-12-2024_15-36-07.jpg"
+    ];
+    const imageForPath = path => {
+        const name = path.split("/").pop();
+        return {
+            name,
+            path,
+            category: categorize(name),
+            url: "/" + path.split("/").map(encodeURIComponent).join("/")
+        };
+    };
+
+    let images;
+    let maxAge = 300;
     try {
         const response = await fetch(GITHUB_URL, {
             headers: {
                 "Accept": "application/vnd.github+json",
                 "User-Agent": "MedLife-Website",
                 "X-GitHub-Api-Version": "2022-11-28"
-            }
+            },
+            signal: AbortSignal.timeout(4000)
         });
         if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
         const data = await response.json();
         if (!Array.isArray(data.tree)) throw new Error("Invalid GitHub tree response.");
 
         const allowed = /\.(jpe?g|png|webp|gif|avif)$/i;
-        const images = data.tree.filter(item => {
-            if (!item || item.type !== "blob") return false;
-            const path = String(item.path || "");
-            if (!path.startsWith(`${IMAGE_FOLDER}/`)) return false;
-            if (path.startsWith(`${IMAGE_FOLDER}/logo/`)) return false;
-            const fileName = path.split("/").pop() || "";
-            if (/^logo\.(png|jpe?g|webp|gif)$/i.test(fileName)) return false;
-            return allowed.test(path);
-        }).map(item => {
-            const encodedPath = item.path.split("/").map(part => encodeURIComponent(part)).join("/");
-            const name = item.path.split("/").pop();
-            return {
-                name,
-                path: item.path,
-                category: categorize(name),
-                url: `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${encodedPath}`
-            };
-        });
+        images = data.tree.filter(item => {
+            if (item?.type !== "blob" || typeof item.path !== "string") return false;
+            const [folder, name, nested] = item.path.split("/");
+            return folder === IMAGE_FOLDER && Boolean(name) && !nested &&
+                (name === "image.png" || (name.startsWith("photo_") && allowed.test(name)));
+        }).map(item => imageForPath(item.path));
 
+        if (!images.length) throw new Error("No gallery photos found.");
         images.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: "base" }));
-
-        return new Response(JSON.stringify({ success: true, count: images.length, images }), {
-            status: 200,
-            headers: {
-                "Content-Type": "application/json; charset=UTF-8",
-                "Cache-Control": "public, max-age=300"
-            }
-        });
     } catch (error) {
         console.error("MedLife Gallery Error:", error);
-        return new Response(JSON.stringify({ success: false, count: 0, images: [], error: "Unable to load gallery." }), {
-            status: 500,
-            headers: { "Content-Type": "application/json; charset=UTF-8" }
-        });
+        images = fallbackPaths.map(imageForPath);
+        maxAge = 60;
     }
+
+    return Response.json({ success: true, count: images.length, images }, {
+        headers: { "Cache-Control": `public, max-age=${maxAge}` }
+    });
 }

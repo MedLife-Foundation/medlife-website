@@ -7,66 +7,165 @@
 <style>
 :root{--navy:#17213b;--red:#e83255;--green:#15966f;--bg:#f7f9fc;--line:#e5e9f0;--muted:#667085;--gold:#b87912}*{box-sizing:border-box}body{margin:0;font-family:Cairo,sans-serif;background:var(--bg);color:#263247;line-height:1.8}.wrap{width:min(900px,calc(100% - 28px));margin:auto}.hero{text-align:center;padding:55px 0 35px;background:linear-gradient(135deg,#f8faff,#fff5f7)}.tag{display:inline-block;background:#fff;border:1px solid #ffd5df;color:var(--red);border-radius:999px;padding:5px 15px;font-size:11px;font-weight:900}.hero h1{color:var(--navy);font-size:clamp(30px,6vw,48px);margin:12px 0 5px}.hero p{color:var(--muted);font-size:12px;margin:0 auto;max-width:650px}.case{margin:25px auto;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 55px #17213b10;overflow:hidden}.case-head{padding:23px;background:#fff7f9;border-bottom:1px solid var(--line)}.case-head small{color:var(--muted);font-weight:900}.case-head h2{color:var(--navy);margin:5px 0;font-size:24px}.case-head p{font-size:11px;color:var(--muted);margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:20px}.stat{background:var(--bg);border-radius:14px;padding:13px;text-align:center;font-size:10px;color:var(--muted)}.stat b{display:block;font-size:20px;color:var(--red)}.section{padding:0 20px 22px}.section h3{color:var(--navy);margin:0 0 12px;font-size:18px}.methods{display:grid;gap:10px}.method{border:1px solid var(--line);border-radius:16px;padding:15px;background:#fff}.method-title{font-weight:900;color:var(--navy);font-size:14px}.method p{margin:4px 0 10px;font-size:12px;color:var(--muted)}.account{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.account-value{direction:ltr;background:var(--bg);border-radius:10px;padding:8px 12px;font-weight:900;color:var(--navy);font-size:13px;word-break:break-all}.copy{border:0;background:var(--navy);color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:10px;font-weight:900;cursor:pointer}.copy.done{background:var(--green)}.instructions{background:#fffaf0;border:1px solid #f4dfb2;border-radius:15px;padding:15px;font-size:11px;color:#76591e}.actions{display:flex;gap:10px;flex-wrap:wrap;padding:0 20px 25px}.btn{display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy);font:inherit;font-weight:900;text-decoration:none;cursor:pointer}.btn.primary{background:var(--red);color:#fff;border-color:var(--red)}.btn.green{background:var(--green);color:#fff;border-color:var(--green)}.note{font-size:10px;color:var(--muted);text-align:center;padding:0 20px 25px}.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);opacity:0;background:var(--navy);color:#fff;border-radius:12px;padding:10px 18px;font-size:11px;transition:.25s;z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:600px){.stats{grid-template-columns:1fr}.actions .btn{width:100%}.account-value{flex:1}}
 #contributionForm label{font-size:14px;font-weight:700;display:grid;gap:5px}#contributionForm input:not([type=checkbox]),#contributionForm select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:#fff}#contributionStatus{font-size:13px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header class="hero"><div class="wrap"><span class="tag">MedLife · صندوق الدعم</span><h1>دعم هذه الحالة</h1><p>يمكنك دعم الحالة عبر إحدى قنوات التبرع الرسمية أدناه. بعد التحويل، يرجى التواصل معنا وإرسال إثبات العملية مع رقم الحالة حتى يتم التحقق من المساهمة وتسجيلها.</p></div></header>
-<main class="wrap"><section class="case"><div class="case-head"><small id="caseCode">رقم الحالة</small><h2 id="caseTitle">جارٍ تحميل الحالة...</h2><p id="caseSummary">يتم تحميل معلومات الحالة المنشورة والمعتمدة.</p></div><div class="stats"><div class="stat"><b id="amountRequired">—</b>المبلغ المطلوب</div><div class="stat"><b id="amountSecured">—</b>تم جمعه بعد التحقق</div><div class="stat"><b id="amountRemaining">—</b>المتبقي</div></div><div class="section"><h3>طرق التبرع الرسمية</h3><div class="methods" id="paymentMethods"><p>جارٍ تحميل قنوات التبرع الرسمية...</p></div></div><div class="section"><h3>كيف يتم تسجيل التبرع؟</h3><div class="instructions"><strong>1.</strong> اختر إحدى قنوات التبرع الرسمية أعلاه.<br><strong>2.</strong> عند الإمكان، اذكر رقم الحالة <strong id="transferCaseCode">—</strong> في وصف التحويل.<br><strong>3.</strong> بعد التحويل، تواصل معنا وأرسل إثبات العملية ورقم الحالة.<br><strong>4.</strong> تتم مراجعة العملية والتحقق منها قبل احتسابها ضمن المبلغ المجموع للحالة.<br><strong>5.</strong> لا تعتبر المساهمة مسجلة ضمن إجمالي الحالة إلا بعد التحقق منها.</div></div><div class="section" id="noticeSection" hidden><h3>هل أتممت التحويل؟</h3><p>أرسل إشعار التحويل هنا حتى يتمكن فريق ميدلايف من التحقق منه. لا تُحتسب المساهمة قبل المراجعة.</p><form id="contributionForm" style="display:grid;gap:12px"><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true"><label>الاسم (اختياري)<input name="donor_name" maxlength="160"></label><label>الهاتف أو البريد للتواصل *<input name="donor_contact" minlength="7" maxlength="160" required></label><label>طريقة التحويل *<select name="method_code" required></select></label><label>المبلغ المحوّل *<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required></label><label>رقم / مرجع التحويل *<input name="transaction_reference" minlength="3" maxlength="200" required></label><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" name="consent" required style="width:auto"> أوافق على استخدام معلومات التواصل للتحقق من المساهمة فقط.</label><button class="btn primary" type="submit">إرسال إشعار التحويل</button><p id="contributionStatus" role="status" aria-live="polite"></p></form></div><div class="actions"><a class="btn green" href="https://wa.me/963998942124" id="contactAfterDonation" target="_blank" rel="noopener">التواصل معنا بعد التبرع</a><a class="btn primary" href="support.html">العودة إلى صندوق الدعم</a></div><div class="note">نحافظ على خصوصية المستفيدين ولا ننشر أسماءهم أو مستنداتهم الشخصية. المبالغ المنشورة تُحدّث بعد التحقق من المساهمات. نقيس التفاعل بجلسات مجهولة دون تسجيل أسماء الزوار؛ معلومات الإشعار خاصة بفريق المراجعة.</div></section></main><div class="toast" id="toast">تم النسخ</div>
+<header class="hero"><div class="wrap"><span class="tag">MedLife · صندوق الدعم</span><h1>دعم هذه الحالة</h1><p>اطّلع على تفاصيل الحالة وطرق التبرع المتاحة. تُسجَّل المساهمات بعد تحقق فريق ميدلايف منها.</p></div></header>
+<main class="wrap"><section class="case"><div class="case-head" aria-live="polite"><small id="caseCode">رقم الحالة</small><h2 id="caseTitle">جارٍ تحميل الحالة...</h2><p id="caseSummary">يتم تحميل معلومات الحالة المنشورة والمعتمدة.</p></div><div class="stats" id="caseAmounts" hidden><div class="stat"><b id="amountRequired">—</b>المبلغ المطلوب</div><div class="stat"><b id="amountSecured">—</b>تم جمعه بعد التحقق</div><div class="stat"><b id="amountRemaining">—</b>المتبقي</div></div><div class="section" id="paymentSection" hidden><h3>طرق التبرع الرسمية</h3><div class="methods" id="paymentMethods" aria-live="polite"><p>جارٍ تحميل قنوات التبرع الرسمية...</p></div></div><div class="section" id="transferInstructions" hidden><h3>كيف يتم تسجيل التبرع؟</h3><div class="instructions"><strong>1.</strong> اختر إحدى قنوات التبرع الرسمية أعلاه.<br><strong>2.</strong> عند الإمكان، اذكر رقم الحالة <strong id="transferCaseCode">—</strong> في وصف التحويل.<br><strong>3.</strong> بعد التحويل، تواصل معنا وأرسل إثبات العملية ورقم الحالة.<br><strong>4.</strong> تتم مراجعة العملية والتحقق منها قبل احتسابها ضمن المبلغ المجموع للحالة.<br><strong>5.</strong> لا تعتبر المساهمة مسجلة ضمن إجمالي الحالة إلا بعد التحقق منها.</div></div><div class="section" id="noticeSection" hidden><h3>هل أتممت التحويل؟</h3><p>أرسل إشعار التحويل هنا حتى يتمكن فريق ميدلايف من التحقق منه. لا تُحتسب المساهمة قبل المراجعة.</p><form id="contributionForm" style="display:grid;gap:12px"><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true"><label>الاسم (اختياري)<input name="donor_name" maxlength="160"></label><label>الهاتف أو البريد للتواصل *<input name="donor_contact" minlength="7" maxlength="160" required></label><label>طريقة التحويل *<select name="method_code" required><option value="">اختر وسيلة التحويل</option></select></label><label>المبلغ المحوّل *<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" required></label><label>رقم / مرجع التحويل *<input name="transaction_reference" minlength="3" maxlength="200" required></label><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" name="consent" required style="width:auto"> أوافق على استخدام معلومات التواصل للتحقق من المساهمة فقط.</label><button class="btn primary" type="submit">إرسال إشعار التحويل</button><p id="contributionStatus" role="status" aria-live="polite"></p></form></div><div class="actions"><a class="btn green" id="contactAfterDonation" hidden target="_blank" rel="noopener">التواصل معنا بعد التبرع</a><a class="btn primary" href="/support#cases">العودة إلى حالات صندوق الدعم</a></div><div class="note">نحافظ على خصوصية المستفيدين ولا ننشر أسماءهم أو مستنداتهم الشخصية. المبالغ المنشورة تُحدّث بعد التحقق من المساهمات. نقيس التفاعل بجلسات مجهولة دون تسجيل أسماء الزوار؛ معلومات الإشعار خاصة بفريق المراجعة.</div></section></main><div class="toast" id="toast">تم النسخ</div>
 <script>
 function trackSupport(code,event){try{if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true)return;let id=sessionStorage.getItem('medlife-support-session');if(!id){id=crypto.randomUUID();sessionStorage.setItem('medlife-support-session',id);}const body=JSON.stringify({action:'engagement',case_code:code,event_type:event,session_id:id});fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});}catch(_){}}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('en-US').format(Number(n)||0);
-const money=n=>fmt(n)+' ل.س';
-const toast=document.getElementById('toast');
+const money = (amount, currency) => fmt(amount) + ' ' + (currency === 'SYP' || !currency ? 'ل.س' : currency);
+const byId = id => document.getElementById(id);
+const toast = byId('toast');
 function showToast(){toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1500)}
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const el=b.querySelector('.account-value');if(!el)return;try{await navigator.clipboard.writeText(el.textContent.trim());b.textContent='تم النسخ';b.classList.add('done');showToast();setTimeout(()=>{b.classList.remove('done');b.textContent='نسخ'},1600)}catch(_){alert('تعذر النسخ تلقائياً، يمكنك تحديد الرقم ونسخه يدوياً.')}});
-(async()=>{
- const params=new URLSearchParams(location.search),code=params.get('case')||'';
- const caseCode=document.getElementById('caseCode'),caseTitle=document.getElementById('caseTitle'),caseSummary=document.getElementById('caseSummary');
- try{
-  if(!code)throw new Error('لم يتم تحديد رقم الحالة.');
-  const [caseResponse,methodsResponse]=await Promise.all([
-   fetch('/api/management?resource=support&case_code='+encodeURIComponent(code)+'&limit=1',{cache:'no-store'}),
-   fetch('/api/management?resource=support_payment_methods&limit=30',{cache:'no-store'})
-  ]);
-  const casePayload=await caseResponse.json(),methodsPayload=await methodsResponse.json();
-  const c=Array.isArray(casePayload.data)?casePayload.data[0]:null;
-  if(!caseResponse.ok||casePayload.success!==true||!c)throw new Error('هذه الحالة غير متاحة للنشر العام حالياً.');
-  trackSupport(c.case_code,'view');trackSupport(c.case_code,'donate');
-  const active=['published','supporting'].includes(c.status);
-  const required=Number(c.amount_required)||0,secured=Number(c.amount_secured)||0,remaining=Math.max(0,required-secured);
-  caseCode.textContent='رقم الحالة: '+c.case_code;
-  document.getElementById('transferCaseCode').textContent=c.case_code;
-  caseTitle.textContent=c.subject||'حالة دعم';
-  caseSummary.textContent=[c.governorate,c.areas,c.progress_stage?({'fundraising':'جمع الدعم','completed':'مكتملة'}[c.progress_stage]||c.progress_stage):''].filter(Boolean).join(' · ')+' — '+(c.summary||c.description||'حالة معتمدة للنشر');
-  document.getElementById('amountRequired').textContent=money(required);
-  document.getElementById('amountSecured').textContent=money(secured);
-  document.getElementById('amountRemaining').textContent=money(remaining);
-  const msg='أرغب بدعم الحالة '+c.case_code;
-  document.getElementById('contactAfterDonation').href='https://wa.me/963998942124?text='+encodeURIComponent(msg);
-  const methods=document.getElementById('paymentMethods');
-  if(!active){methods.textContent='هذه الحالة مكتملة ولا تستقبل مساهمات جديدة.';document.getElementById('contactAfterDonation').style.display='none';return;}
-  document.getElementById('contactAfterDonation').addEventListener('click',()=>trackSupport(c.case_code,'contact'));
-  const rows=Array.isArray(methodsPayload.data)?methodsPayload.data:[];
-  methods.innerHTML=methodsPayload.success&&rows.length?rows.map((m,i)=>'<div class="method"><div class="method-title">'+esc(m.label)+'</div><p>'+esc(m.instructions||m.account_label||'قناة تبرع رسمية')+'</p><div class="account"><span class="account-value" dir="ltr">'+esc(m.account_value)+'</span><button class="copy" type="button" data-copy="method-'+i+'">نسخ '+esc(m.account_label||'القيمة')+'</button></div></div>').join(''):'<p>تعذر تحميل قنوات التبرع حالياً. يرجى التواصل مع ميدلايف عبر زر التواصل أدناه.</p>';
-  methods.querySelectorAll('[data-copy]').forEach(b=>{const v=b.closest('.account')?.querySelector('.account-value');if(v)b.dataset.value=v.textContent;});
-  methods.querySelectorAll('[data-copy]').forEach(b=>{b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.value||'');b.textContent='تم النسخ';b.classList.add('done');showToast();trackSupport(c.case_code,'copy');}catch(_){alert('تعذر النسخ تلقائياً، يمكنك تحديد الرقم ونسخه يدوياً.')}})});
-  if(methodsPayload.success&&rows.length){
-   const form=document.getElementById('contributionForm'),status=document.getElementById('contributionStatus'),select=form.elements.method_code;
-   select.innerHTML='<option value="">اختر وسيلة التحويل</option>'+rows.map(m=>'<option value="'+esc(m.method_code)+'">'+esc(m.label)+'</option>').join('');
-   document.getElementById('noticeSection').hidden=false;
-   form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button[type=submit]');if(btn.disabled)return;btn.disabled=true;status.textContent='جارٍ تسجيل إشعار التحويل...';try{const fd=new FormData(form),data=Object.fromEntries(fd.entries());const res=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action:'contribution_notice',case_code:c.case_code,consent:fd.has('consent')})});const j=await res.json();if(!res.ok||j.success!==true||!j.contribution_code)throw Error(j.error||'تعذر تسجيل الإشعار.');status.textContent='تم تسجيل الإشعار '+j.contribution_code+' بانتظار التحقق. احتفظ بالرمز للمتابعة.';form.reset();}catch(err){status.textContent=err.message||'تعذر الاتصال.';}finally{btn.disabled=false;}});
+
+async function readPublicResource(params) {
+  const response = await fetch('/api/management?' + new URLSearchParams(params), {
+    headers: {Accept: 'application/json'},
+    cache: 'no-store'
+  });
+  if (!response.ok) throw new Error('Public resource unavailable');
+  const payload = await response.json();
+  if (payload.success !== true || !Array.isArray(payload.data)) throw new Error('Invalid public resource');
+  return payload.data;
+}
+
+(async () => {
+  const code = new URLSearchParams(location.search).get('case')?.trim();
+  const caseCode = byId('caseCode');
+  const caseTitle = byId('caseTitle');
+  const caseSummary = byId('caseSummary');
+  if (!code) {
+    caseCode.textContent = 'رقم الحالة غير محدد';
+    caseTitle.textContent = 'اختر حالة من صندوق الدعم';
+    caseSummary.textContent = 'ستجد الحالات المنشورة في صفحة صندوق الدعم.';
+    return;
   }
- }catch(err){
-  caseCode.textContent='حالة غير متاحة';
-  caseTitle.textContent='تعذر عرض الحالة';
-  caseSummary.textContent=err.message||'يرجى العودة إلى صندوق الدعم واختيار حالة منشورة.';
-  document.getElementById('amountRequired').textContent='—';
-  document.getElementById('amountSecured').textContent='—';
-  document.getElementById('amountRemaining').textContent='—';
-  document.getElementById('paymentMethods').innerHTML='<p>لا يمكن عرض قنوات التبرع قبل التحقق من الحالة.</p>';
-  document.getElementById('contactAfterDonation').removeAttribute('href');document.getElementById('contactAfterDonation').style.display='none';
- }
+
+  let cases;
+  try {
+    cases = await readPublicResource({resource: 'support', case_code: code, limit: '1'});
+  } catch {
+    caseCode.textContent = 'حالة الدعم';
+    caseTitle.textContent = 'تعذّر تحميل الحالة مؤقتاً';
+    caseSummary.textContent = 'أعد تحميل الصفحة أو ارجع إلى صندوق الدعم وحاول لاحقاً.';
+    return;
+  }
+  const c = cases.find(item => item?.case_code === code);
+  const state = String(c?.status ?? '').toLowerCase();
+  const active = state === 'published' || state === 'supporting';
+  if (!active && state !== 'closed') {
+    caseCode.textContent = 'حالة غير متاحة';
+    caseTitle.textContent = 'الحالة غير متاحة للدعم حالياً';
+    caseSummary.textContent = 'يمكنك العودة إلى صندوق الدعم للاطّلاع على الحالات المتاحة.';
+    return;
+  }
+
+  const required = Number(c.amount_required) || 0;
+  const secured = Number(c.amount_secured) || 0;
+  caseCode.textContent = 'رقم الحالة: ' + c.case_code;
+  byId('transferCaseCode').textContent = c.case_code;
+  caseTitle.textContent = c.subject || 'حالة دعم';
+  caseSummary.textContent = [c.governorate, c.areas, c.public_description || c.summary || c.description].filter(Boolean).join(' · ');
+  byId('amountRequired').textContent = money(required, c.currency);
+  byId('amountSecured').textContent = money(secured, c.currency);
+  byId('amountRemaining').textContent = money(Math.max(0, required - secured), c.currency);
+  byId('caseAmounts').hidden = false;
+  trackSupport(c.case_code, 'view');
+
+  if (!active) {
+    caseSummary.textContent = 'الحالة مغلقة ولا تستقبل مساهمات جديدة.';
+    return;
+  }
+
+  trackSupport(c.case_code, 'donate');
+  const msg = 'أرغب بالاستفسار عن طرق دعم الحالة ' + c.case_code;
+  const contact = byId('contactAfterDonation');
+  contact.href = 'https://wa.me/963998942124?text=' + encodeURIComponent(msg);
+  contact.textContent = 'استفسر عن طرق الدعم عبر واتساب';
+  contact.hidden = false;
+  contact.addEventListener('click', () => trackSupport(c.case_code, 'contact'));
+
+  const methods = byId('paymentMethods');
+  byId('paymentSection').hidden = false;
+  let rows;
+  try {
+    rows = (await readPublicResource({resource: 'support_payment_methods', limit: '30'}))
+      .filter(method => method?.method_code && method?.account_value);
+  } catch {
+    methods.textContent = 'تعذّر تحميل طرق التبرع الرسمية مؤقتاً. يمكنك الاستفسار من ميدلايف عبر زر التواصل أدناه.';
+    return;
+  }
+  if (!rows.length) {
+    methods.textContent = 'لا توجد طرق تبرع منشورة حالياً. تواصل مع ميدلايف للاستفسار عن الخيارات المتاحة.';
+    return;
+  }
+  contact.textContent = 'التواصل معنا بعد التبرع';
+  contact.href = 'https://wa.me/963998942124?text=' + encodeURIComponent('أرغب بدعم الحالة ' + c.case_code);
+  byId('transferInstructions').hidden = false;
+
+  methods.innerHTML = rows.map((method, index) => `
+    <div class="method">
+      <div class="method-title">${esc(method.label)}</div>
+      <p>${esc(method.instructions || method.account_label || 'قناة تبرع رسمية')}</p>
+      <div class="account">
+        <span class="account-value" dir="ltr">${esc(method.account_value)}</span>
+        <button class="copy" type="button" data-copy="${index}">نسخ ${esc(method.account_label || 'القيمة')}</button>
+      </div>
+    </div>`).join('');
+  methods.addEventListener('click', async event => {
+    const button = event.target.closest('[data-copy]');
+    if (!button) return;
+    try {
+      await navigator.clipboard.writeText(String(rows[Number(button.dataset.copy)].account_value));
+      button.textContent = 'تم النسخ';
+      button.classList.add('done');
+      showToast();
+      trackSupport(c.case_code, 'copy');
+    } catch {
+      alert('تعذر النسخ تلقائياً، يمكنك تحديد الرقم ونسخه يدوياً.');
+    }
+  });
+
+  const form = byId('contributionForm');
+  const status = byId('contributionStatus');
+  const select = form.elements.method_code;
+  select.append(...rows.map(method => new Option(method.label, method.method_code)));
+  byId('noticeSection').hidden = false;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button[type=submit]');
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = 'جارٍ تسجيل إشعار التحويل...';
+    try {
+      const fields = new FormData(form);
+      const response = await fetch('/api/support', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          ...Object.fromEntries(fields),
+          action: 'contribution_notice',
+          case_code: c.case_code,
+          consent: fields.has('consent')
+        })
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true || !result.contribution_code) {
+        status.textContent = result?.error || 'تعذّر تسجيل الإشعار.';
+        return;
+      }
+      status.textContent = 'تم تسجيل الإشعار ' + result.contribution_code + ' بانتظار التحقق. احتفظ بالرمز للمتابعة.';
+      form.reset();
+    } catch {
+      status.textContent = 'تعذّر الاتصال. يرجى المحاولة مرة أخرى.';
+    } finally {
+      button.disabled = false;
+    }
+  });
 })();
 </script>
 </body></html>

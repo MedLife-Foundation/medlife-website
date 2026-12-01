@@ -49,10 +49,7 @@
 
     const hero = home.hero || {};
     setText(".ml-kicker", hero.kicker);
-    setRichTitle(".ml-hero h1", hero.title);
-    setText(".ml-hero > .ml-wrap .ml-hero-grid > div:first-child > p", hero.text);
-    setLink(".ml-hero .ml-actions a:nth-child(1)", hero.primary_label, hero.primary_url);
-    setLink(".ml-hero .ml-actions a:nth-child(2)", hero.secondary_label, hero.secondary_url);
+    if (hero.title) setRichTitle(".ml-hero h1", hero.title);
 
     if (Array.isArray(home.stats)) {
       const stats = [...document.querySelectorAll(".ml-stat-grid .ml-stat")];
@@ -92,11 +89,13 @@
     setText("#programs .ml-heading .ml-eyebrow", programs.eyebrow);
     setText("#programs .ml-heading h2", programs.title);
     setText("#programs .ml-heading p", programs.intro);
+    const careLink = document.querySelector("#programs [data-care-link]");
     setRepeater("#programs .ml-program-grid", programs.items, (item, index) => {
       const card = make("article", "ml-program");
       card.append(make("span", "ml-program-number", item?.number || String(index + 1).padStart(2, "0")));
       card.append(make("h3", "", item?.title));
       card.append(make("p", "", item?.text));
+      if (careLink && /استشار/.test(text(item?.title))) card.append(careLink.cloneNode(true));
       return card;
     });
 
