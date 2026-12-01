@@ -12,7 +12,7 @@ function reset(){epoch++;content.replaceChildren();showNotice("");}
 async function api(action,payload={},credentials){
  const request={action,payload,...(credentials||{})};
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
- try{const res=await fetch("/api/care-guest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:controller.signal});
+ try{const res=await fetch("/api/care-guest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
  if(!res.ok)throw Error("Unavailable");return await res.json();}finally{clearTimeout(timeout);}
 }
 async function init(){
