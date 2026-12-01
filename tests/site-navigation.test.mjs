@@ -46,6 +46,22 @@ test("contact keeps its content enhancement with the shared header", async () =>
   assert.match(body, /site-nav\.js/);
 });
 
+test("public pages load one version of the seasonal stylesheet and script", async () => {
+  const incoming = html.replace("</head>", [
+    '<link href="/site-holiday.css?v=old" rel="stylesheet">',
+    '<link rel="stylesheet" href="/homepage-holiday.css">',
+    "</head>"
+  ].join("")).replace("</body>", '<script src="/js/homepage-holiday.js?v=old" defer></script></body>');
+  for (const path of ["/", "/gallery", "/articles/example", "/pages/example"]) {
+    const body = await (await render(path, incoming)).text();
+    assert.equal((body.match(/site-holiday\.css\?v=/g) || []).length, 1, path);
+    assert.equal((body.match(/homepage-holiday\.js\?v=/g) || []).length, 1, path);
+    assert.match(body, /site-holiday\.css.*homepage-holiday\.js.*<\/head>/, path);
+    assert.match(body, /href="\/homepage-holiday\.css"/, path);
+    assert.doesNotMatch(body, /v=old/, path);
+  }
+});
+
 test("embedded forms, demo pages, admin, redirects and HEAD retain their own responses", async () => {
   for (const path of ["/admin", "/member-dashboard", "/api/health", "/complaints?embed=1", "/medical-consultations-preview/"]) {
     assert.equal(await (await render(path)).text(), html);

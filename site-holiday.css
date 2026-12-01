@@ -1,0 +1,153 @@
+html.medlife-holiday-site {
+  --site-holiday-navy: #121e36;
+  --site-holiday-gold: #f4cf92;
+  --site-holiday-cream: #faf4e9;
+  --site-holiday-line: #dfcaab;
+  --site-holiday-text: #fff7e9;
+}
+
+.medlife-holiday-site body {
+  background-color: var(--site-holiday-cream);
+}
+
+.medlife-holiday-site .medlife-global-header,
+.medlife-holiday-site .care-preview > .header {
+  background: linear-gradient(110deg, #1d2a45, #121b31 77%);
+  border-block-end: 1px solid #c8a574;
+  color: var(--site-holiday-text);
+  box-shadow: 0 8px 22px #111a3028;
+}
+
+.medlife-holiday-site .medlife-global-brand {
+  gap: 7px;
+}
+
+.medlife-holiday-site .medlife-global-brand img,
+.medlife-holiday-site .care-preview > .header .brand img {
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #fff8ee;
+}
+
+.medlife-holiday-site .medlife-global-brand::after {
+  content: "";
+  width: 23px;
+  height: 30px;
+  background: url("/images/medlife-christmas-tree-nav.webp") center / contain no-repeat;
+}
+
+.medlife-holiday-site .medlife-global-nav a,
+.medlife-holiday-site .medlife-global-mobile a {
+  color: var(--site-holiday-text);
+}
+
+.medlife-holiday-site .medlife-global-nav a:is(:hover, .active),
+.medlife-holiday-site .medlife-global-mobile a:is(:hover, .active) {
+  background: #f7d3a015;
+  color: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site .medlife-global-nav a::after {
+  background: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site .medlife-global-mobile {
+  border-color: #f4cf9238;
+  background: #15213a;
+}
+
+.medlife-holiday-site .medlife-global-mobile a {
+  border-block-end-color: #f4cf922a;
+}
+
+.medlife-holiday-site .medlife-global-mobile a.active {
+  border-inline-start-color: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site .medlife-global-actions a,
+.medlife-holiday-site .medlife-global-menu {
+  border-color: #f4cf9260;
+  background: #f8d4a010;
+  color: var(--site-holiday-text);
+}
+
+.medlife-holiday-site .medlife-global-actions a:is(:hover, .active),
+.medlife-holiday-site .medlife-global-menu:hover {
+  border-color: var(--site-holiday-gold);
+  color: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site .medlife-global-actions .join,
+.medlife-holiday-site .medlife-global-mobile .mobile-join {
+  border-color: #d07388;
+  background: #9b2649;
+  color: #fff;
+}
+
+.medlife-holiday-site .medlife-global-actions .join:hover,
+.medlife-holiday-site .medlife-global-mobile .mobile-join:hover {
+  background: #aa3454;
+  color: #fff;
+}
+
+.medlife-holiday-site .medlife-global-header :is(a, button):focus-visible {
+  outline-color: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site :is(.medlife-forum-subnav, .medlife-support-subnav) {
+  border-block-end-color: var(--site-holiday-line);
+  background: #fff9ef;
+}
+
+.medlife-holiday-site :is(.medlife-forum-subnav, .medlife-support-subnav) a:hover {
+  background: #f8efe0;
+}
+
+.medlife-holiday-site :is(.medlife-forum-subnav, .medlife-support-subnav) a.active {
+  color: #815523;
+}
+
+.medlife-holiday-site :is(.medlife-forum-subnav, .medlife-support-subnav) a::after {
+  background: #aa7234;
+}
+
+.medlife-holiday-site .ml-soft {
+  background-color: #fcf6ec;
+}
+
+.medlife-holiday-site :is(body > .hero, main > .hero, .activities-hero, .activity-detail-hero, .oc-hero, main > .ml-care-hero) {
+  background-color: #fcf6ec;
+  background-image:
+    radial-gradient(circle at 7% 28%, #c89a5780 0 2px, transparent 3px),
+    radial-gradient(circle at 12% 16%, #c89a5770 0 1px, transparent 2px),
+    radial-gradient(circle at 95% 25%, #c89a5770 0 2px, transparent 3px),
+    radial-gradient(ellipse at 8% 13%, #cc964f2b, transparent 46%),
+    linear-gradient(140deg, #fffdf8, #faf2e5);
+  border-block-end: 1px solid #ead7bc;
+}
+
+.medlife-holiday-site #medlife-contact-v8 .mc11-hero-panel {
+  border-color: #d2ab7360;
+  background:
+    radial-gradient(ellipse at 12% 30%, #986d454d, transparent 57%),
+    linear-gradient(135deg, #1c2b45, #101a31);
+}
+
+.medlife-holiday-site :is(body > footer, main > footer, #medlife-contact-v8 .mc11-footer) {
+  border-block-start: 1px solid #c8a574;
+  background: var(--site-holiday-navy);
+  color: var(--site-holiday-text);
+}
+
+.medlife-holiday-site :is(body > footer, main > footer, #medlife-contact-v8 .mc11-footer) :is(p, small) {
+  color: var(--site-holiday-text);
+}
+
+.medlife-holiday-site :is(body > footer, main > footer, #medlife-contact-v8 .mc11-footer) a {
+  color: var(--site-holiday-gold);
+}
+
+.medlife-holiday-site .care-preview > .header .brand strong,
+.medlife-holiday-site .care-preview > .header .brand small {
+  color: var(--site-holiday-text);
+}
