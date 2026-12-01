@@ -18,6 +18,44 @@ html.medlife-holiday-site {
   box-shadow: 0 8px 22px #111a3028;
 }
 
+.medlife-holiday-site :is(.medlife-global-wrap, .care-preview > .header) {
+  position: relative;
+}
+
+.medlife-holiday-site :is(.medlife-global-wrap, .care-preview > .header)::after {
+  --header-light: #fff3cd 0 1px, #ffd392b8 2px, transparent 5px;
+  --header-rose-light: #ffc6ac 0 1px, #f482827a 2px, transparent 5px;
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block-end: -4px;
+  height: 8px;
+  pointer-events: none;
+  opacity: .72;
+  background:
+    radial-gradient(circle at 6% 50%, var(--header-light)),
+    radial-gradient(circle at 16% 50%, var(--header-rose-light)),
+    radial-gradient(circle at 29% 50%, var(--header-light)),
+    radial-gradient(circle at 44% 50%, var(--header-light)),
+    radial-gradient(circle at 58% 50%, var(--header-rose-light)),
+    radial-gradient(circle at 73% 50%, var(--header-light)),
+    radial-gradient(circle at 87% 50%, var(--header-rose-light)),
+    radial-gradient(circle at 95% 50%, var(--header-light));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .medlife-holiday-site :is(.medlife-global-wrap, .care-preview > .header)::after {
+    animation: medlife-holiday-header-glow 4.8s ease-in-out;
+  }
+}
+
+@keyframes medlife-holiday-header-glow {
+  0%, 100% { opacity: .72; }
+  36% { opacity: 1; }
+  68% { opacity: .36; }
+}
+
 .medlife-holiday-site .medlife-global-brand {
   gap: 7px;
 }
