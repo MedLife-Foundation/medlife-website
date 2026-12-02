@@ -95,6 +95,60 @@ async function init(){
  if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
  }catch(error){status.replaceChildren(el("h2","تعذر الاتصال بالخدمة مؤقتاً"),el("p",error?.httpStatus===429?"توجد محاولات اتصال كثيرة حالياً. حاول مجدداً بعد دقيقة.":"لم نتمكن من التحقق من الاتصال. يرجى إعادة المحاولة."),button("إعادة تحميل الصفحة",()=>location.reload(),"secondary"));}finally{checkingService=false;}
 }
+// Privacy-preserving, non-diagnostic route directory. No symptom information leaves the browser.
+function showSpecialtyGuide(){
+ if(busy||pending||!service?.intake_open)return;
+ reset();activeTab("new");
+ const section=el("section",undefined,"form-section");
+ section.append(button("العودة إلى الاختصاصات",showRoutes,"back-link"),el("h3","ساعدني في اختيار الاختصاص"),el("p","اختيار مبدئي وليس تشخيصاً طبياً أو تقييماً لخطورة الحالة. يمكنك تغيير الاختصاص. لا نرسل إجابات هذه الخطوة إلى خدمات خارجية.","route-intro"));
+ const urgent=choice("هل توجد أعراض شديدة أو مفاجئة أو حالة إسعافية؟",[
+  ["","اختر"],["yes","نعم أو لست متأكداً"],["no","لا توجد أعراض إسعافية بحسب علمي"]
+ ]);
+ const next=el("div"),result=el("div");result.setAttribute("aria-live","polite");section.append(urgent.wrap,next,result);
+ const groups=[
+  ["skin","الجلد أو الشعر أو الأظافر",["dermatology"]],
+  ["teeth","الأسنان أو اللثة أو الفم",["dentistry"]],
+  ["eyes","العين أو النظر",["ophthalmology"]],
+  ["ent","الأذن أو الأنف أو الحنجرة",["ent"]],
+  ["heart","متابعة مرض قلبي معروف غير إسعافي",["cardiology"]],
+  ["neuro","متابعة أعراض عصبية غير إسعافية",["neurology"]],
+  ["bones","العظام أو المفاصل",["orthopedics"]],
+  ["urine","المسالك البولية",["urology"]],
+  ["endocrine","السكري أو الغدد أو اضطرابات هرمونية معروفة",["endocrinology"]],
+  ["mental","الصحة النفسية غير الإسعافية",["psychiatry"]],
+  ["surgery","متابعة جراحة سابقة أو سؤال جراحي غير إسعافي",["general_surgery"]],
+  ["oncology","متابعة الأورام",["oncology"]],
+  ["meds","سؤال عن دواء أو استخدامه",["pharmacy"]],
+  ["food","التغذية أو الحمية",["nutrition"]],
+  ["rehab","التأهيل والعلاج الفيزيائي",["physiotherapy"]],
+  ["imaging","استفسار عن تصوير طبي",["radiology"]],
+  ["women","النسائية أو الحمل",["gynecology","obstetrics"]],
+  ["children","استشارة تخص طفلاً",["pediatrics"]],
+  ["general","أعراض عامة أو غير واضحة / لا أعرف",["family_medicine","internal_medicine"]]
+ ];
+ const symptom=choice("ما المجال الأقرب إلى شكواك؟",[["","اختر المجال"],...groups.map(x=>[x[0],x[1]])]);
+ const suggest=button("عرض الاختصاص المقترح",()=>{
+  result.replaceChildren();
+  if(urgent.input.value!=="no")return;
+  const group=groups.find(x=>x[0]===symptom.input.value);
+  if(!group){result.append(el("p","اختر المجال أولاً."));return;}
+  const routes=group[2].map(id=>service.routes.find(r=>r.id===id)).filter(Boolean);
+  if(!routes.length){
+   result.append(el("p","الاختصاص المطلوب غير متاح للاستقبال الإلكتروني حالياً. يرجى مراجعة مقدم رعاية مناسب. لا تنتظر الاستشارة الإلكترونية عند الحاجة إلى رعاية عاجلة.","warning"));
+   result.append(button("العودة إلى الاختصاصات",showRoutes,"secondary"));return;
+  }
+  result.append(el("h3","الاختصاص المقترح"),el("p","هذا توجيه بناءً على المجال الذي اخترته، وليس تشخيصاً أو ضماناً بأن الحالة غير إسعافية.","muted"));
+  for(const route of routes)result.append(button("متابعة إلى "+route.label,()=>loadRoute(route),"primary"));
+  result.append(button("اختيار اختصاص آخر",showRoutes,"secondary"));
+ });
+ urgent.input.addEventListener("change",()=>{
+  next.replaceChildren();result.replaceChildren();symptom.input.value="";
+  if(urgent.input.value==="yes"){result.append(el("p","اطلب تقييماً طبياً عاجلاً الآن إذا كانت الحالة شديدة أو مفاجئة، مثل ألم الصدر الشديد، صعوبة التنفس، فقدان الوعي، أعراض سكتة دماغية، نزف شديد أو خطر إيذاء النفس. لا تعتمد على هذا المساعد لتقييم الطوارئ.","warning"));return;}
+  if(urgent.input.value==="no")next.append(symptom.wrap,suggest);
+ });
+ symptom.input.addEventListener("change",()=>result.replaceChildren());
+ content.append(section);
+}
 function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;activeTab("new");
  const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",service.routes.length+" اختصاص","route-count");head.append(title,count);
  const searchWrap=el("label",undefined,"route-search"),search=el("input");search.type="search";search.placeholder="ابحث عن اختصاص طبي...";search.setAttribute("aria-label","البحث عن اختصاص طبي");search.autocomplete="off";searchWrap.append(search);
@@ -102,7 +156,7 @@ function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاول
  const aliases={gynecology:"نسائية نساء",obstetrics:"حمل ولادة توليد",internal_medicine:"داخلية باطني",dermatology:"جلدية جلد",ent:"اذن انف حنجرة",dentistry:"اسنان",cardiology:"قلب",ophthalmology:"عيون عين",orthopedics:"عظام عظمية",psychiatry:"نفسي نفسية",neurology:"اعصاب عصبية",pharmacy:"صيدلة دواء ادوية",endocrinology:"غدد سكري",urology:"بولية مسالك",nutrition:"غذاء تغذية",physiotherapy:"فيزيو علاج طبيعي"};
  const cards=service.routes.map(r=>{const b=button("",()=>loadRoute(r),"route");const icon=el("span",undefined,"route-icon");icon.append(medicalIcon(r.id));b.append(icon,el("span",r.label,"route-label"),el("span","‹","route-arrow"));b.lastChild.setAttribute("aria-hidden","true");grid.append(b);return{b,search:normalizeSearch(r.label+" "+(aliases[r.id]||""))};});
  search.addEventListener("input",()=>{const value=normalizeSearch(search.value);let visible=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden)visible++;}count.textContent=visible+" اختصاص";empty.hidden=visible!==0;});
- content.append(head,el("p","حدد الاختصاص الأقرب إلى حالتك لعرض الاستبيان المناسب.","route-intro"),searchWrap,grid,empty);
+ const guide=el("div",undefined,"form-section");guide.append(el("h3","لا أعرف الاختصاص المناسب"),el("p","نساعدك في اختيار القسم الأقرب إلى شكواك، دون تسجيل دخول أو تشخيص آلي.","route-intro"),button("ساعدني في اختيار الاختصاص",showSpecialtyGuide,"secondary"));content.append(head,el("p","حدد الاختصاص الأقرب إلى حالتك لعرض الاستبيان المناسب.","route-intro"),guide,searchWrap,grid,empty);
 }
 async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!validateQuestionFields(q.schema?.fields))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
 const allowedAttachmentTypes=new Set(["image/jpeg","image/png","image/webp"]),attachmentLimit=10485760;
