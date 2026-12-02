@@ -33,5 +33,42 @@
       "binding": "CARE_GUEST_API",
       "service": "medlife-care-guest-bridge"
     }
-  ]
+  ],
+  "env": {
+    "production": {
+      "vars": {
+        "CARE_GUEST_RELEASE": "approved"
+      },
+      "ai": {
+        "binding": "AI"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "medlife-articles",
+          "database_id": "036972c6-162c-47d9-9fea-d011cb451da7"
+        },
+        {
+          "binding": "MEMBERS_DB",
+          "database_name": "medlife-articles",
+          "database_id": "036972c6-162c-47d9-9fea-d011cb451da7"
+        },
+        {
+          "binding": "TEAM_DB",
+          "database_name": "medlife-team-db",
+          "database_id": "f7f8674c-50ca-4efe-9a1e-690de2413e77"
+        }
+      ],
+      "services": [
+        {
+          "binding": "TEAM_API",
+          "service": "medlife-team-api"
+        },
+        {
+          "binding": "CARE_GUEST_API",
+          "service": "medlife-care-guest-bridge"
+        }
+      ]
+    }
+  }
 }
