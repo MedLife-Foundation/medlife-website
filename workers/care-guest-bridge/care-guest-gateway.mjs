@@ -5,7 +5,7 @@ const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
 const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp"]);
-const excluded=new Set(["gynecology","obstetrics","pediatrics","emergency"]);
+const excluded=new Set(["emergency"]);
 const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
 async function readLimited(stream,max=80000){
