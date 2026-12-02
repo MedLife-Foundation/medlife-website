@@ -62,7 +62,7 @@ function normalizeSearch(value){return value.normalize("NFKC").replace(/[أإآ]
 async function api(action,payload={},credentials){
  const request={action,payload,...(credentials||{})};
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==="status"?15000:10000);
- try{const res=await fetch("/api/care-guest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
+ try{const res=await fetch("/api/care-guest",action==="status"?{method:"GET",credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",signal:controller.signal}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
  if(!res.ok){const error=Error("Unavailable");error.httpStatus=res.status;throw error;}return await res.json();}finally{clearTimeout(timeout);}
 }
 let checkingService=false;
