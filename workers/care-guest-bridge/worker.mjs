@@ -59,8 +59,8 @@ async function dispatchAttachments(request,env,fetcher){
   if(!r.ok)return json({error:"Unavailable"},[400,403,409,429,503].includes(r.status)?r.status:503);
   const d=await r.json();
   if(op==="status")return json({available:d?.available===true,maxBytes:max,maxFiles:5});
-  if(op==="upload")return d?.state==="pending"&&idPattern.test(d.id??"")?json({id:d.id,state:d.state}):json({error:"Unavailable"},503);
-  if(!Array.isArray(d?.files)||d.files.length>5||!d.files.every(f=>idPattern.test(f?.id??"")&&types.has(f.type)&&Number.isSafeInteger(f.size)&&f.size>=1&&f.size<=max&&["incomplete","pending","clean","rejected"].includes(f.state)))return json({error:"Unavailable"},503);
+  if(op==="upload")return d?.state==="unscanned"&&idPattern.test(d.id??"")?json({id:d.id,state:d.state}):json({error:"Unavailable"},503);
+  if(!Array.isArray(d?.files)||d.files.length>5||!d.files.every(f=>idPattern.test(f?.id??"")&&types.has(f.type)&&Number.isSafeInteger(f.size)&&f.size>=1&&f.size<=max&&["incomplete","pending","clean","rejected","unscanned"].includes(f.state)))return json({error:"Unavailable"},503);
   return json({files:d.files.map(({id,type,size,state})=>({id,type,size,state}))});
  }catch{return json({error:"Unavailable"},503);}
 }
