@@ -5,7 +5,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 function projection(v,d){
  if(!d||typeof d!=="object"||Array.isArray(d))return null;
  if(v.action==="status"){
-  if(typeof d.guest_open!=="boolean"||typeof d.intake_open!=="boolean"||typeof d.workspace_open!=="boolean"||!Array.isArray(d.routes)||d.routes.length>22)return null;
+  if(typeof d.guest_open!=="boolean"||typeof d.intake_open!=="boolean"||typeof d.workspace_open!=="boolean"||!Array.isArray(d.routes)||d.routes.length>40)return null;
   return {guest_open:d.guest_open,intake_open:d.intake_open,workspace_open:d.workspace_open,routes:d.routes,consent_version:d.consent_version??null,privacy_text:d.privacy_text??null,connection:"verified"};
  }
  if(v.action==="questionnaire"){
