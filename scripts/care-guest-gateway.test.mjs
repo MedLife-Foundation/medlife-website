@@ -31,3 +31,45 @@ test("each independent release gate must permit public intake status",async()=>{
   if(!siteOpen||!workerOpen)assert.equal(d.privacy_text,null);
  }
 });
+
+
+import {stageAttachment,MAX_BYTES} from "../workers/care-guest-bridge/attachment-staging.mjs";
+const syntheticAttachmentId="40000000-0000-4000-8000-000000000002",syntheticCaseId="40000000-0000-4000-8000-000000000003";
+const pdfBytes=new Uint8Array([37,80,68,70,45,49,46,55,10]);
+function stagingInput(bytes=pdfBytes,patch={}){
+ return {reference:ref,token,requestId:syntheticAttachmentId,mimeType:"application/pdf",size:bytes.length,body:new Response(bytes).body,...patch};
+}
+function stagingDeps(){
+ const calls=[];return {calls,releaseApproved:true,scannerReady:true,
+ reserve:async()=>{calls.push("reserve");return {id:syntheticAttachmentId,caseId:syntheticCaseId,state:"new"};},
+ writeQuarantine:async({key,bytes,mimeType,upsert})=>{calls.push("write");assert.equal(key,syntheticCaseId+"/"+syntheticAttachmentId);assert.deepEqual(bytes,pdfBytes);assert.equal(mimeType,"application/pdf");assert.equal(upsert,false);},
+ markUploaded:async()=>{calls.push("pending");},
+ rejectReservation:async()=>{calls.push("reject");}};
+}
+test("attachment stage fails closed when scanner or release is absent",async()=>{
+ for(const patch of [{releaseApproved:false},{scannerReady:false},{reserve:null}]){
+  const d=stagingDeps();assert.deepEqual(await stageAttachment(stagingInput(),{...d,...patch}),{ok:false,code:"unavailable"});assert.deepEqual(d.calls,[]);
+ }
+});
+test("attachment staging validates credentials and declared limits before reservation",async()=>{
+ for(const patch of [{token:"bad"},{size:MAX_BYTES+1},{size:0},{mimeType:"image/svg+xml"},{requestId:"bad"}]){
+  const d=stagingDeps();assert.equal((await stageAttachment(stagingInput(pdfBytes,patch),d)).code,"invalid");assert.deepEqual(d.calls,[]);
+ }
+});
+test("unauthorized attachment reservation cannot access private storage",async()=>{
+ const d=stagingDeps();d.reserve=async()=>{throw Error("denied");};assert.equal((await stageAttachment(stagingInput(),d)).ok,false);assert.deepEqual(d.calls,[]);
+});
+test("valid upload writes only to private quarantine and remains pending scan",async()=>{
+ const d=stagingDeps();assert.deepEqual(await stageAttachment(stagingInput(),d),{ok:true,id:syntheticAttachmentId,state:"pending_scan"});assert.deepEqual(d.calls,["reserve","write","pending"]);
+});
+test("invalid signature and mismatched body lengths never reach storage",async()=>{
+ for(const input of [stagingInput(new Uint8Array([1,2,3])),stagingInput(pdfBytes,{size:2}),stagingInput(pdfBytes,{size:100})]){
+  const d=stagingDeps();assert.equal((await stageAttachment(input,d)).code,"invalid");assert.deepEqual(d.calls,["reserve","reject"]);
+ }
+});
+test("ambiguous write stays quarantined and cannot release quota or claim clean",async()=>{
+ const d=stagingDeps();d.markUploaded=async()=>{throw Error("timeout");};assert.deepEqual(await stageAttachment(stagingInput(),d),{ok:false,code:"unconfirmed"});assert.deepEqual(d.calls,["reserve","write"]);
+});
+test("confirmed retry returns pending status without overwriting a file",async()=>{
+ const d=stagingDeps();d.reserve=async()=>({id:syntheticAttachmentId,caseId:syntheticCaseId,state:"uploaded"});assert.deepEqual(await stageAttachment(stagingInput(),d),{ok:true,id:syntheticAttachmentId,state:"pending_scan"});assert.deepEqual(d.calls,[]);
+});
