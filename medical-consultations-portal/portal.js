@@ -92,7 +92,7 @@ async function init(){
   status.append(el("p",connectionText,"muted"));
  }
  newBtn.hidden=!open;trackBtn.hidden=!s.workspace_open;tabs.hidden=!open&&!s.workspace_open;
- if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
+ if(s.workspace_open&&location.hash==="#track")showTracking();else if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
  }catch(error){status.replaceChildren(el("h2","تعذر الاتصال بالخدمة مؤقتاً"),el("p",error?.httpStatus===429?"توجد محاولات اتصال كثيرة حالياً. حاول مجدداً بعد دقيقة.":"لم نتمكن من التحقق من الاتصال. يرجى إعادة المحاولة."),button("إعادة تحميل الصفحة",()=>location.reload(),"secondary"));}finally{checkingService=false;}
 }
 // Privacy-preserving, non-diagnostic route directory. No symptom information leaves the browser.
