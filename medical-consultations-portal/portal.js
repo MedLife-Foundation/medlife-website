@@ -124,6 +124,17 @@ function showSpecialtyGuide(){
   ["imaging","استفسار عن تصوير طبي",["radiology"]],
   ["women","النسائية أو الحمل",["gynecology","obstetrics"]],
   ["children","استشارة تخص طفلاً",["pediatrics"]],
+  ["respiratory","متابعة أعراض صدرية أو تنفسية مزمنة",["pulmonology","internal_medicine"]],
+  ["digestive","المعدة والأمعاء والكبد",["gastroenterology","internal_medicine"]],
+  ["kidney","متابعة مرض الكلى أو وظائفها",["nephrology","internal_medicine"]],
+  ["blood","اضطرابات الدم أو فقر الدم المعروف",["hematology","internal_medicine"]],
+  ["rheumatic","آلام المفاصل المزمنة أو مرض روماتيزمي",["rheumatology","orthopedics"]],
+  ["infection","متابعة عدوى مشخصة غير إسعافية",["infectious_diseases","internal_medicine"]],
+  ["allergy","حساسية غير إسعافية",["allergy_immunology","dermatology"]],
+  ["neurosurgery","متابعة جراحة دماغ أو عمود فقري",["neurosurgery"]],
+  ["vascular","متابعة أمراض الأوعية أو الدوالي المزمنة",["vascular_surgery"]],
+  ["plastic","الندبات والترميم",["plastic_surgery"]],
+  ["lab","استفسار عن تحليل مخبري",["laboratory_medicine","family_medicine"]],
   ["general","أعراض عامة أو غير واضحة / لا أعرف",["family_medicine","internal_medicine"]]
  ];
  const symptom=choice("ما المجال الأقرب إلى شكواك؟",[["","اختر المجال"],...groups.map(x=>[x[0],x[1]])]);
