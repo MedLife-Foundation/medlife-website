@@ -192,23 +192,39 @@ function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاول
  function filter(){const value=normalizeSearch(search.value);let shown=0,available=0;for(const {section,cards} of sections){let n=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden){n++;shown++;if(card.available)available++;}}section.hidden=n===0;}count.textContent=shown+" اختصاص · "+available+" متاح";empty.hidden=shown!==0;}search.addEventListener("input",filter);filter();
  const guide=el("div",undefined,"form-section route-guide");guide.append(el("h3","لا أعرف الاختصاص المناسب"),el("p","نساعدك في اختيار القسم الأقرب إلى شكواك.","route-intro"),button("ساعدني في اختيار الاختصاص",showSpecialtyGuide,"secondary"));content.append(head,el("p","اختر من الاختصاصات المتاحة. يظهر الاختصاص غير الجاهز بعبارة انتظار توفر الطبيب.","route-intro"),searchWrap,guide,directory,empty);
 }
+// Both read transports use the same approved, rate-limited guest bridge.
+async function readQuestionnaire(route,method){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const url=method==="GET"?"/api/care-guest?route="+encodeURIComponent(route.id):"/api/care-guest";
+  const response=await fetch(url,{method,headers:method==="POST"?{"Content-Type":"application/json"}:undefined,body:method==="POST"?JSON.stringify({action:"questionnaire",payload:{routeId:route.id}}):undefined,credentials:"omit",cache:"no-store",mode:"same-origin",redirect:"error",referrerPolicy:"strict-origin",signal:controller.signal});
+  if(!response.ok){const error=Error("Questionnaire unavailable");error.httpStatus=response.status;throw error;}
+  const q=await response.json();
+  if(!q||q.routeId!==route.id||!Number.isSafeInteger(q.version)||q.version<route.version||!validateQuestionFields(q.schema?.fields)){const error=Error("Invalid questionnaire");error.schemaInvalid=true;throw error;}
+  return q;
+ }finally{clearTimeout(timer);}
+}
 async function loadRoute(route){
  reset();activeTab("new");const current=epoch;
  content.append(el("p","جارٍ تحميل استبيان "+route.label+"..."));
- let lastError=null;
- for(let attempt=0;attempt<2;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-  try{
-   const response=await fetch("/api/care-guest?route="+encodeURIComponent(route.id),{method:"GET",credentials:"omit",cache:"no-store",mode:"same-origin",redirect:"error",signal:controller.signal});
-   if(!response.ok){const e=Error("Questionnaire unavailable");e.httpStatus=response.status;throw e;}
-   const q=await response.json();if(current!==epoch)return;
-   if(q.routeId!==route.id||!Number.isSafeInteger(q.version)||q.version<route.version||!validateQuestionFields(q.schema?.fields)){const e=Error("Invalid questionnaire");e.schemaInvalid=true;throw e;}
-   renderIntake({...route,version:q.version},q);return;
-  }catch(error){lastError=error;if(current!==epoch)return;if(error?.schemaInvalid||[400,401,403,429].includes(error?.httpStatus)||attempt===1)break;}
-  finally{clearTimeout(timer);}
+ let lastError=null,questionnaire=null;
+ for(const method of ["GET","POST"]){
+  try{questionnaire=await readQuestionnaire(route,method);break;}
+  catch(error){
+   lastError=error;if(current!==epoch)return;
+   // Never retry authorization, invalid input, conflict or rate-limit decisions.
+   // The alternative read transport is only for transport/server failures.
+   if(error?.schemaInvalid||([400,401,403,409,429].includes(error?.httpStatus)))break;
+   if(method==="GET")await new Promise(resolve=>setTimeout(resolve,450));
+  }
+  if(current!==epoch)return;
  }
  if(current!==epoch)return;
- const msg=lastError?.httpStatus===429?"تم بلوغ حد المحاولات مؤقتاً. أعد المحاولة بعد دقيقة.":"تعذر تحميل استبيان "+route.label+". يمكنك إعادة المحاولة.";
+ if(questionnaire){
+  try{renderIntake({...route,version:questionnaire.version},questionnaire);return;}
+  catch{lastError={renderFailed:true};}
+ }
+ const msg=lastError?.httpStatus===429?"تم بلوغ حد المحاولات مؤقتاً. أعد المحاولة بعد دقيقة.":lastError?.schemaInvalid?"تعذر التحقق من إصدار استبيان "+route.label+". أعد تحميل الصفحة للحصول على أحدث نسخة.":lastError?.renderFailed?"تعذر عرض استبيان "+route.label+". أعد تحميل الصفحة لتحديث واجهة الاستشارة.":"تعذر الاتصال باستبيان "+route.label+". يمكنك إعادة المحاولة.";
  content.replaceChildren(el("p",msg),button("إعادة تحميل الاستبيان",()=>loadRoute(route),"primary"),button("العودة للاختصاصات",showRoutes,"secondary"));
 }
 const allowedAttachmentTypes=new Set(["image/jpeg","image/png","image/webp"]),attachmentLimit=10485760;
