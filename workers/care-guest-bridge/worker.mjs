@@ -30,8 +30,43 @@ function projection(v,d){
  }
  return d.ok===true?{ok:true}:null;
 }
+const ATTACHMENT_ENDPOINT="https://ftvjakwogxdlxxbpfydf.supabase.co/functions/v1/medlife-care-attachments";
+async function dispatchAttachments(request,env,fetcher){
+ const op=request.headers.get("X-Care-Operation"),ip=request.headers.get("X-Care-Client-IP");
+ const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+ const token=/^[0-9a-f]{64}$/,types=new Set(["image/jpeg","image/png","image/webp","application/pdf"]),max=10485760;
+ if(request.method!=="POST"||!["status","list","upload"].includes(op)||!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip)||env?.CARE_GUEST_OPERATIONS!=="approved"||!token.test(env?.CARE_BRIDGE_SECRET??"")||typeof env?.CARE_IP_LIMIT?.limit!=="function"||typeof env?.CARE_REF_LIMIT?.limit!=="function"||typeof env?.SUPABASE_PUBLISHABLE_KEY!=="string")return json({error:"Unavailable"},503);
+ try{
+  if(!(await env.CARE_IP_LIMIT.limit({key:ip})).success)return json({error:"Try later"},429);
+  const headers={"X-Care-Operation":op,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,apikey:env.SUPABASE_PUBLISHABLE_KEY};
+  if(op!=="status"){
+   const ref=request.headers.get("X-Care-Reference"),secret=request.headers.get("X-Care-Token");
+   if(!ref||!idPattern.test(ref)||!secret||!token.test(secret))return json({error:"Invalid request"},400);
+   if(!(await env.CARE_REF_LIMIT.limit({key:ref})).success)return json({error:"Try later"},429);
+   headers["X-Care-Reference"]=ref;headers["X-Care-Token"]=secret;
+  }
+  let body;
+  if(op==="upload"){
+   const id=request.headers.get("X-Care-Request"),type=request.headers.get("Content-Type"),size=Number(request.headers.get("X-Care-Size"));
+   if(!id||!idPattern.test(id)||!types.has(type)||!Number.isSafeInteger(size)||size<1||size>max||!request.body)return json({error:"Invalid file"},400);
+   // Bound the actual stream, not just the claimed size.
+   const reader=request.body.getReader(),bytes=new Uint8Array(size);let pos=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;if(pos+value.byteLength>size){await reader.cancel();return json({error:"Invalid file"},400);}bytes.set(value,pos);pos+=value.byteLength;}}finally{reader.releaseLock();}
+   if(pos!==size)return json({error:"Invalid file"},400);
+   headers["X-Care-Request"]=id;headers["Content-Type"]=type;headers["X-Care-Size"]=String(size);body=bytes;
+  }
+  const r=await fetcher(ATTACHMENT_ENDPOINT,{method:"POST",headers,body,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(45000)});
+  if(!r.ok)return json({error:"Unavailable"},[400,403,409,429,503].includes(r.status)?r.status:503);
+  const d=await r.json();
+  if(op==="status")return json({available:d?.available===true,maxBytes:max,maxFiles:5});
+  if(op==="upload")return d?.state==="pending"&&idPattern.test(d.id??"")?json({id:d.id,state:d.state}):json({error:"Unavailable"},503);
+  if(!Array.isArray(d?.files)||d.files.length>5||!d.files.every(f=>idPattern.test(f?.id??"")&&types.has(f.type)&&Number.isSafeInteger(f.size)&&f.size>=1&&f.size<=max&&["incomplete","pending","clean","rejected"].includes(f.state)))return json({error:"Unavailable"},503);
+  return json({files:d.files.map(({id,type,size,state})=>({id,type,size,state}))});
+ }catch{return json({error:"Unavailable"},503);}
+}
 export async function dispatch(request,env,fetcher=fetch){
  const url=new URL(request.url);
+ if(url.origin==="https://care.internal"&&url.pathname==="/attachments"&&!url.search)return dispatchAttachments(request,env,fetcher);
  if(url.origin!=="https://care.internal"||url.pathname!=="/guest"||url.search||request.method!=="POST")return json({error:"Unavailable"},403);
  const ip=request.headers.get("X-Care-Client-IP");
  if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip)||typeof env?.CARE_IP_LIMIT?.limit!=="function"||typeof env?.CARE_REF_LIMIT?.limit!=="function"||typeof env?.CARE_BRIDGE_SECRET!=="string"||!/^[0-9a-f]{64}$/.test(env.CARE_BRIDGE_SECRET)||typeof env?.SUPABASE_PUBLISHABLE_KEY!=="string")return json({error:"Unavailable"},503);
