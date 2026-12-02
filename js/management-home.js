@@ -199,7 +199,13 @@
     setLink("#contact .ml-contact-card:nth-child(2) .ml-contact-row:nth-child(2) a", contact.forum_mobile, "tel:" + text(contact.forum_mobile).replace(/\s+/g, ""));
     setLink("#contact .ml-contact-card:nth-child(2) .ml-contact-row:nth-child(3) a", contact.forum_email, "mailto:" + text(contact.forum_email));
 
-    setText(".ml-footer", home.footer?.text);
+    // Keep the permanent grant acknowledgment when CMS footer copy changes.
+    const footer = document.querySelector(".ml-footer");
+    if (footer && home.footer?.text != null) {
+      const acknowledgment = footer.querySelector("#free-ai-grant-acknowledgment");
+      footer.textContent = text(home.footer.text);
+      if (acknowledgment) footer.appendChild(acknowledgment);
+    }
   }
 
   async function load() {
