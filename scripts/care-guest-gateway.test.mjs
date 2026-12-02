@@ -20,3 +20,14 @@ test("failed private connection falls back to read-only status without opening p
 test("private rate limit is respected without public fallback",async()=>{const cfg={CARE_GUEST_API:{fetch:async()=>new Response("",{status:429})}};const r=await handleGuest(request({action:"status",payload:{}}),cfg,()=>{throw Error("unexpected public lookup");});assert.equal(r.status,429);});
 
 test("missing or malformed edge IP permits only public readiness check",async()=>{for(const ip of [null,"invalid","192.0.2.1, 192.0.2.2"]){let calls=0;const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:async()=>{throw Error("private bridge must not be invoked");}}};const lookup=async()=>{calls++;return Response.json(closed);};const status=request({action:"status",payload:{}});if(ip===null)status.headers.delete("CF-Connecting-IP");else status.headers.set("CF-Connecting-IP",ip);const d=await(await handleGuest(status,cfg,lookup)).json();assert.equal(d.connection,"status_only");assert.equal(d.intake_open,false);const read=request({action:"read",reference:ref,token,payload:{}});if(ip===null)read.headers.delete("CF-Connecting-IP");else read.headers.set("CF-Connecting-IP",ip);assert.equal((await handleGuest(read,cfg,lookup)).status,503);assert.equal(calls,1);}});
+
+
+test("each independent release gate must permit public intake status",async()=>{
+ const ready={guest_open:true,intake_open:true,workspace_open:true,routes:[{id:"dentistry",label:"Synthetic route",version:1}],consent_version:"test",privacy_text:"Synthetic notice ".repeat(10)};
+ for(const siteOpen of [false,true])for(const workerOpen of [false,true]){
+  const cfg={CARE_GUEST_RELEASE:siteOpen?"approved":"closed",CARE_GUEST_API:{fetch:r=>dispatch(r,{...env,CARE_GUEST_OPERATIONS:workerOpen?"approved":"closed"},async()=>Response.json(ready))}};
+  const d=await(await handleGuest(request({action:"status",payload:{}}),cfg)).json();
+  assert.equal(d.connection,"verified");assert.equal(d.intake_open,siteOpen&&workerOpen);assert.equal(d.workspace_open,siteOpen&&workerOpen);assert.equal(d.routes.length,siteOpen&&workerOpen?1:0);
+  if(!siteOpen||!workerOpen)assert.equal(d.privacy_text,null);
+ }
+});
