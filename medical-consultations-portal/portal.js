@@ -66,7 +66,11 @@ async function api(action,payload={},credentials){
  if(!res.ok){const error=Error("Unavailable");error.httpStatus=res.status;throw error;}return await res.json();}finally{clearTimeout(timeout);}
 }
 let checkingService=false;
+let initialReadiness=null;
+try{const raw=status.getAttribute("data-care-readiness");if(raw){const d=JSON.parse(raw);if(d?.connection==="verified"&&typeof d.intake_open==="boolean"&&typeof d.workspace_open==="boolean"&&Array.isArray(d.routes))initialReadiness=d;}}catch{/* use live check */}
+status.removeAttribute("data-care-readiness");
 async function checkService(){
+ if(initialReadiness){const data=initialReadiness;initialReadiness=null;return data;}
  for(let attempt=0;attempt<2;attempt++){
   try{
    const s=await api("status");
@@ -89,7 +93,7 @@ async function init(){
  }
  newBtn.hidden=!open;trackBtn.hidden=!s.workspace_open;tabs.hidden=!open&&!s.workspace_open;
  if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
- }catch(error){status.replaceChildren(el("h2","تعذر الاتصال بالخدمة مؤقتاً"),el("p",error?.httpStatus===429?"توجد محاولات اتصال كثيرة حالياً. حاول مجدداً بعد دقيقة.":"لم نتمكن من التحقق من الاتصال. يرجى إعادة المحاولة."),button("إعادة المحاولة",init,"secondary"));}finally{checkingService=false;}
+ }catch(error){status.replaceChildren(el("h2","تعذر الاتصال بالخدمة مؤقتاً"),el("p",error?.httpStatus===429?"توجد محاولات اتصال كثيرة حالياً. حاول مجدداً بعد دقيقة.":"لم نتمكن من التحقق من الاتصال. يرجى إعادة المحاولة."),button("إعادة تحميل الصفحة",()=>location.reload(),"secondary"));}finally{checkingService=false;}
 }
 function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;activeTab("new");
  const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",service.routes.length+" اختصاص","route-count");head.append(title,count);
