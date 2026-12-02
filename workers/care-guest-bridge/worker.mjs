@@ -26,7 +26,7 @@ function projection(v,d){
  if(v.action==="submit")return d.reference===v.reference&&STATUS.has(d.status)?{reference:d.reference,status:d.status}:null;
  if(v.action==="read"){
   if(d.reference!==v.reference||!STATUS.has(d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>["patient","provider","supervisor"].includes(m.role)&&typeof m.body==="string"&&typeof m.created_at==="string"))return null;
-  return {reference:d.reference,route:d.route,status:d.status,submitted_at:d.submitted_at,messages:d.messages.map(m=>({role:m.role,body:m.body,created_at:m.created_at}))};
+  return {reference:d.reference,route:d.route,status:d.status,submitted_at:d.submitted_at,messages:d.messages.map(m=>({role:m.role,body:m.body,created_at:m.created_at})),...(typeof d.ratingAvailable==="boolean"&&typeof d.ratingSubmitted==="boolean"?{ratingAvailable:d.ratingAvailable,ratingSubmitted:d.ratingSubmitted}:{})};
  }
  return d.ok===true?{ok:true}:null;
 }
