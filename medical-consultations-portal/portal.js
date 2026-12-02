@@ -192,7 +192,25 @@ function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاول
  function filter(){const value=normalizeSearch(search.value);let shown=0,available=0;for(const {section,cards} of sections){let n=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden){n++;shown++;if(card.available)available++;}}section.hidden=n===0;}count.textContent=shown+" اختصاص · "+available+" متاح";empty.hidden=shown!==0;}search.addEventListener("input",filter);filter();
  const guide=el("div",undefined,"form-section route-guide");guide.append(el("h3","لا أعرف الاختصاص المناسب"),el("p","نساعدك في اختيار القسم الأقرب إلى شكواك.","route-intro"),button("ساعدني في اختيار الاختصاص",showSpecialtyGuide,"secondary"));content.append(head,el("p","اختر من الاختصاصات المتاحة. يظهر الاختصاص غير الجاهز بعبارة انتظار توفر الطبيب.","route-intro"),searchWrap,guide,directory,empty);
 }
-async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!validateQuestionFields(q.schema?.fields))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
+async function loadRoute(route){
+ reset();activeTab("new");const current=epoch;
+ content.append(el("p","جارٍ تحميل استبيان "+route.label+"..."));
+ let lastError=null;
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch("/api/care-guest?route="+encodeURIComponent(route.id),{method:"GET",credentials:"omit",cache:"no-store",mode:"same-origin",redirect:"error",signal:controller.signal});
+   if(!response.ok){const e=Error("Questionnaire unavailable");e.httpStatus=response.status;throw e;}
+   const q=await response.json();if(current!==epoch)return;
+   if(q.routeId!==route.id||!Number.isSafeInteger(q.version)||q.version<route.version||!validateQuestionFields(q.schema?.fields)){const e=Error("Invalid questionnaire");e.schemaInvalid=true;throw e;}
+   renderIntake({...route,version:q.version},q);return;
+  }catch(error){lastError=error;if(current!==epoch)return;if(error?.schemaInvalid||[400,401,403,429].includes(error?.httpStatus)||attempt===1)break;}
+  finally{clearTimeout(timer);}
+ }
+ if(current!==epoch)return;
+ const msg=lastError?.httpStatus===429?"تم بلوغ حد المحاولات مؤقتاً. أعد المحاولة بعد دقيقة.":"تعذر تحميل استبيان "+route.label+". يمكنك إعادة المحاولة.";
+ content.replaceChildren(el("p",msg),button("إعادة تحميل الاستبيان",()=>loadRoute(route),"primary"),button("العودة للاختصاصات",showRoutes,"secondary"));
+}
 const allowedAttachmentTypes=new Set(["image/jpeg","image/png","image/webp"]),attachmentLimit=10485760;
 async function attachmentApi(op,credentials,file,requestId){
  const h={"X-Care-Operation":op};
