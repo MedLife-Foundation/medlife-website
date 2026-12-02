@@ -6,8 +6,10 @@ const types=new Set(["image/jpeg","image/png","image/webp"]);
 const max=10*1024*1024;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
 export async function onRequest({request,env}){
- const url=new URL(request.url),op=request.headers.get("X-Care-Operation"),ip=request.headers.get("CF-Connecting-IP");
- if(request.method!=="POST"||url.search||!origins.has(url.origin)||request.headers.get("Origin")!==url.origin||!["status","list","upload"].includes(op))return json({error:"Unavailable"},403);
+ const url=new URL(request.url),ip=request.headers.get("CF-Connecting-IP");
+ // Public GET is readiness only. No reference, token, file, or patient data accepted from the URL.
+ const readiness=request.method==="GET",op=readiness?"status":request.headers.get("X-Care-Operation");
+ if(url.pathname!=="/api/care-attachments"||url.search||!origins.has(url.origin)||(!readiness&&(request.method!=="POST"||request.headers.get("Origin")!==url.origin))||!["status","list","upload"].includes(op))return json({error:"Unavailable"},403);
  if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip)||env.CARE_GUEST_RELEASE!=="approved"||typeof env.CARE_GUEST_API?.fetch!=="function")return op==="status"?json({available:false}):json({error:"Unavailable"},503);
  const h={"X-Care-Operation":op,"X-Care-Client-IP":ip};
  if(op!=="status"){
