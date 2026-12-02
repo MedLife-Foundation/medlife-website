@@ -31,7 +31,9 @@ export async function dispatch(request,env,fetcher=fetch){
   if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success)return json({error:"Try later"},429);
   const r=await fetcher(ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
   if(!r.ok)return json({error:"Request unavailable"},r.status===403?403:r.status===409?409:r.status===429?429:503);
-  const out=projection(v,await r.json());return out?json(out):json({error:"Invalid response"},503);
+  const out=projection(v,await r.json());if(!out)return json({error:"Invalid response"},503);
+  if(v.action==="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({guest_open:false,intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null,connection:"verified"});
+  return json(out);
  }catch{return json({error:"Service unavailable"},503);}
 }
 export default {fetch(request,env){return dispatch(request,env);}};
