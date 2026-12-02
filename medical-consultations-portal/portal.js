@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id);
 const status=$("status"),content=$("content"),notice=$("notice"),tabs=$("tabs"),newBtn=$("new"),trackBtn=$("track");
 const labels={queued:"بانتظار الإسناد",assigned:"تم استلام الطلب",in_review:"قيد الدراسة",needs_info:"بانتظار معلومات إضافية",answered:"تم الرد",closed:"مغلقة",cancelled:"ملغاة"};
+const waitingNote="إذا لم يتوفر طبيب معتمد للاختصاص، يبقى طلبك بانتظار الإسناد. يمكنك متابعة حالته أو إلغاؤه من البوابة. لا يوجد موعد مضمون للرد.";
 let service=null,epoch=0,busy=false,pending=null;
 const el=(tag,value,cls)=>{const x=document.createElement(tag);if(value!==undefined)x.textContent=value;if(cls)x.className=cls;return x;};
 function button(label,fn,cls="primary"){const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;}
@@ -31,7 +32,7 @@ async function init(){
 function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;content.append(el("h2","اختر الاختصاص الطبي"));const grid=el("div",undefined,"route-grid");for(const r of service.routes){grid.append(button(r.label,()=>loadRoute(r),"route"));}content.append(grid);}
 async function loadRoute(route){reset();const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!Array.isArray(q.schema?.fields)||q.schema.fields.length<1||q.schema.fields.length>60||!q.schema.fields.every(x=>typeof x.key==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(x.key)&&typeof x.label==="string"&&typeof x.required==="boolean")||new Set(q.schema.fields.map(x=>x.key)).size!==q.schema.fields.length||!q.schema.fields.some(x=>x.key==="complaint"&&x.required))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
 function renderIntake(route,q){
- content.replaceChildren(el("h2",route.label),el("p","التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية."));
+ content.replaceChildren(el("h2",route.label),el("p","التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية."),el("p",waitingNote));
  const fields=el("div",undefined,"fields"),name=field("الاسم الكامل"),dob=field("تاريخ الميلاد","date"),sex=choice("الجنس",[["","اختر"],["female","أنثى"],["male","ذكر"],["prefer_not","أفضل عدم الإجابة"]]),country=field("الدولة","text",100),city=field("المدينة","text",100),channel=choice("طريقة الرد",[["platform","من خلال الموقع"],["whatsapp","واتساب بموافقتي"]]),phone=field("رقم واتساب مع رمز الدولة","tel",16),wa=check("أوافق على تواصل الطبيب عبر واتساب لهذا الطلب فقط.");
  const today=new Date();today.setFullYear(today.getFullYear()-18);dob.input.max=today.toISOString().slice(0,10);phone.input.dir="ltr";phone.wrap.hidden=wa.wrap.hidden=true;channel.input.onchange=()=>{phone.wrap.hidden=wa.wrap.hidden=channel.input.value!=="whatsapp";wa.input.checked=false;};
  const questions=q.schema.fields.map(x=>({q:x,...field(x.label+(x.required?" *":""),"textarea",1500)}));fields.append(name.wrap,dob.wrap,sex.wrap,country.wrap,city.wrap,...questions.map(x=>x.wrap),channel.wrap,phone.wrap,wa.wrap);
@@ -46,7 +47,7 @@ function renderIntake(route,q){
  const credentials={reference:pending.reference,token:pending.token};
  receipt.hidden=false;receipt.replaceChildren(el("strong","احفظ بيانات المتابعة الآن، حتى لو انقطع الاتصال."),el("span","الرقم المرجعي"),el("code",credentials.reference),el("span","الرمز السري"),el("code",credentials.token),el("p","لا تشارك الرمز. لا نحفظه في المتصفح أو نضعه في رابط الصفحة."));
  busy=true;submit.disabled=true;newBtn.disabled=trackBtn.disabled=true;showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await api("submit",payload,credentials);if(r.reference!==credentials.reference||!labels[r.status])throw Error("Unconfirmed");pending=null;fields.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status]);receipt.prepend(el("strong","تم تسجيل استشارتك"));receipt.append(button("متابعة الطلب",()=>showTracking(credentials),"secondary"));}
+ try{const r=await api("submit",payload,credentials);if(r.reference!==credentials.reference||!labels[r.status])throw Error("Unconfirmed");pending=null;fields.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status]);receipt.prepend(el("strong","تم تسجيل استشارتك"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking(credentials),"secondary"));}
  catch{showNotice("لم يتم تأكيد الإرسال. احتفظ بالرمز والرقم وأعد المحاولة بنفس البيانات، أو تحقق من المتابعة.");}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
