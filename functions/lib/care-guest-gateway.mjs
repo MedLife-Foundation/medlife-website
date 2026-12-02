@@ -68,6 +68,6 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   if(upstream.status===429)return json({error:"Try later"},429);
   if(!upstream.ok)return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
   const result=await readLimited(upstream.body,262144);
-  return v.action==="status"?(result?.connection==="verified"?json({...statusProjection(result),connection:"verified"}):json(await checkPublicStatus(statusFetcher))):json(result);
+  return v.action==="status"?(result?.connection==="verified"?json({...(env.CARE_GUEST_RELEASE==="approved"?statusProjection(result):closed()),connection:"verified"}):json(await checkPublicStatus(statusFetcher))):json(result);
  }catch{return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);}
 }
