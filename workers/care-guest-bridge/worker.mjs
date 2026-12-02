@@ -8,7 +8,21 @@ function projection(v,d){
   if(typeof d.guest_open!=="boolean"||typeof d.intake_open!=="boolean"||typeof d.workspace_open!=="boolean"||!Array.isArray(d.routes)||d.routes.length>22)return null;
   return {guest_open:d.guest_open,intake_open:d.intake_open,workspace_open:d.workspace_open,routes:d.routes,consent_version:d.consent_version??null,privacy_text:d.privacy_text??null,connection:"verified"};
  }
- if(v.action==="questionnaire")return d.routeId===v.payload.routeId&&Number.isSafeInteger(d.version)&&d.schema&&Array.isArray(d.schema.fields)?{routeId:d.routeId,version:d.version,schema:{fields:d.schema.fields.map(q=>({key:q.key,label:q.label,required:q.required}))}}:null;
+ if(v.action==="questionnaire"){
+  if(d.routeId!==v.payload.routeId||!Number.isSafeInteger(d.version)||!Array.isArray(d.schema?.fields)||d.schema.fields.length<1||d.schema.fields.length>60)return null;
+  const fields=[],prior=new Map();
+  for(const q of d.schema.fields){
+   if(!q||typeof q.key!=="string"||!/^[a-z][a-z0-9_]{0,63}$/.test(q.key)||prior.has(q.key)||typeof q.label!=="string"||q.label.length>300||typeof q.required!=="boolean")return null;
+   const f={key:q.key,label:q.label,required:q.required};
+   if(q.type!==undefined){if(!["text","single","multiple"].includes(q.type))return null;f.type=q.type;}
+   if(q.type==="single"||q.type==="multiple"){if(!Array.isArray(q.options)||q.options.length<2||q.options.length>12||!q.options.every(x=>typeof x==="string"&&x.length>=1&&x.length<=100))return null;f.options=q.options.slice();}
+   if(q.showIf!==undefined){const c=q.showIf,src=c&&prior.get(c.key);if(!src||src.type!=="single"||typeof c.equals!=="string"||!src.options.includes(c.equals))return null;f.showIf={key:c.key,equals:c.equals};}
+   if(q.key==="complaint"&&(!q.required||(q.type&&q.type!=="text")||q.showIf))return null;
+   fields.push(f);prior.set(q.key,f);
+  }
+  if(!prior.has("complaint"))return null;
+  return {routeId:d.routeId,version:d.version,schema:{fields}};
+ }
  if(v.action==="submit")return d.reference===v.reference&&STATUS.has(d.status)?{reference:d.reference,status:d.status}:null;
  if(v.action==="read"){
   if(d.reference!==v.reference||!STATUS.has(d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>["patient","provider","supervisor"].includes(m.role)&&typeof m.body==="string"&&typeof m.created_at==="string"))return null;
