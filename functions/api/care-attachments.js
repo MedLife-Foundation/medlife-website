@@ -2,7 +2,7 @@
 const origins=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
-const types=new Set(["image/jpeg","image/png","image/webp","application/pdf"]);
+const types=new Set(["image/jpeg","image/png","image/webp"]);
 const max=10*1024*1024;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
 export async function onRequest({request,env}){
