@@ -8,6 +8,28 @@ function button(label,fn,cls="primary"){const b=el("button",label,cls);b.type="b
 function field(label,kind="text",max=160){const wrap=el("label",undefined,"field");wrap.append(el("span",label));const input=el(kind==="textarea"?"textarea":"input");if(kind!=="textarea")input.type=kind;input.maxLength=max;input.autocomplete="off";wrap.append(input);return {wrap,input};}
 function choice(label,options){const wrap=el("label",undefined,"field");wrap.append(el("span",label));const input=el("select");for(const [value,text] of options){const o=el("option",text);o.value=value;input.append(o);}wrap.append(input);return {wrap,input};}
 function check(label){const wrap=el("label",undefined,"check"),input=el("input");input.type="checkbox";wrap.append(input,el("span",label));return{wrap,input};}
+function questionField(q){
+ const label=q.label+(q.required?" *":""),kind=q.type||"text";
+ if(kind==="multiple"){
+  const wrap=el("fieldset",undefined,"choice-field"),legend=el("legend",label);wrap.append(legend);
+  const options=q.options.map(value=>{const c=check(value);c.input.value=value;wrap.append(c.wrap);return c.input;});
+  return {q,wrap,value:()=>options.filter(x=>x.checked).map(x=>x.value).join("\n"),clear:()=>options.forEach(x=>x.checked=false)};
+ }
+ const f=kind==="single"?choice(label,[["","اختر الإجابة"],...q.options.map(v=>[v,v])]):field(label,"textarea",1500);
+ return {q,wrap:f.wrap,value:()=>f.input.value.trim(),clear:()=>{f.input.value="";}};
+}
+function validateQuestionFields(fields){
+ if(!Array.isArray(fields)||fields.length<1||fields.length>60)return false;
+ const seen=new Map();
+ for(const q of fields){
+  if(!q||typeof q.key!=="string"||!/^[a-z][a-z0-9_]{0,63}$/.test(q.key)||seen.has(q.key)||typeof q.label!=="string"||typeof q.required!=="boolean"||!["text","single","multiple"].includes(q.type||"text"))return false;
+  if(q.type==="single"||q.type==="multiple"){if(!Array.isArray(q.options)||q.options.length<2||q.options.length>12||!q.options.every(x=>typeof x==="string"&&x.length>0&&x.length<=100)||new Set(q.options).size!==q.options.length)return false;}
+  if(q.showIf!==undefined){const c=q.showIf,src=c&&seen.get(c.key);if(!src||src.type!=="single"||!src.options.includes(c.equals))return false;}
+  if(q.key==="complaint"&&(!q.required||(q.type&&q.type!=="text")||q.showIf))return false;
+  seen.set(q.key,q);
+ }
+ return seen.has("complaint");
+}
 function showNotice(text){notice.textContent=text;}
 function reset(){epoch++;content.replaceChildren();showNotice("");}
 function activeTab(tab){newBtn.setAttribute("aria-pressed",String(tab==="new"));trackBtn.setAttribute("aria-pressed",String(tab==="track"));}
@@ -65,18 +87,18 @@ function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاول
  search.addEventListener("input",()=>{const value=normalizeSearch(search.value);let visible=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden)visible++;}count.textContent=visible+" اختصاص";empty.hidden=visible!==0;});
  content.append(head,el("p","حدد الاختصاص الأقرب إلى حالتك لعرض الاستبيان المناسب.","route-intro"),searchWrap,grid,empty);
 }
-async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!Array.isArray(q.schema?.fields)||q.schema.fields.length<1||q.schema.fields.length>60||!q.schema.fields.every(x=>typeof x.key==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(x.key)&&typeof x.label==="string"&&typeof x.required==="boolean")||new Set(q.schema.fields.map(x=>x.key)).size!==q.schema.fields.length||!q.schema.fields.some(x=>x.key==="complaint"&&x.required))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
+async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!validateQuestionFields(q.schema?.fields))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
 function renderIntake(route,q){
  content.replaceChildren(button("‹ العودة إلى الاختصاصات",showRoutes,"back-link"),el("h2",route.label),el("p","التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية.","muted"),el("p",waitingNote,"waiting-note"));
  const fields=el("div",undefined,"fields"),name=field("الاسم الكامل"),dob=field("تاريخ الميلاد","date"),sex=choice("الجنس",[["","اختر"],["female","أنثى"],["male","ذكر"],["prefer_not","أفضل عدم الإجابة"]]),country=field("الدولة","text",100),city=field("المدينة","text",100),channel=choice("طريقة الرد",[["platform","من خلال الموقع"],["whatsapp","واتساب بموافقتي"]]),phone=field("رقم واتساب مع رمز الدولة","tel",16),wa=check("أوافق على تواصل الطبيب عبر واتساب لهذا الطلب فقط.");
  const today=new Date();today.setFullYear(today.getFullYear()-18);dob.input.max=today.toISOString().slice(0,10);const ageInfo=el("small","يُحسب العمر تلقائياً من تاريخ الميلاد.");dob.wrap.append(ageInfo);dob.input.addEventListener("input",()=>{const p=dob.input.value.split("-").map(Number),now=new Date();let age=now.getFullYear()-p[0];if(now.getMonth()+1<p[1]||(now.getMonth()+1===p[1]&&now.getDate()<p[2]))age--;ageInfo.textContent=dob.input.value&&Number.isInteger(age)&&age>=0&&age<=125?"العمر: "+age+" سنة":"يُحسب العمر تلقائياً من تاريخ الميلاد.";});phone.input.dir="ltr";phone.wrap.hidden=wa.wrap.hidden=true;channel.input.onchange=()=>{phone.wrap.hidden=wa.wrap.hidden=channel.input.value!=="whatsapp";wa.input.checked=false;};
- const questions=q.schema.fields.map(x=>({q:x,...field(x.label+(x.required?" *":""),"textarea",1500)}));const identity=el("div",undefined,"form-section"),identityGrid=el("div",undefined,"identity-grid");identityGrid.append(name.wrap,dob.wrap,sex.wrap,country.wrap,city.wrap);identity.append(el("h3","01  بيانات المريض"),identityGrid);const clinical=el("div",undefined,"form-section");clinical.append(el("h3","02  القصة المرضية"),...questions.map(x=>x.wrap));const communication=el("div",undefined,"form-section");communication.append(el("h3","03  طريقة التواصل"),channel.wrap,phone.wrap,wa.wrap);fields.append(identity,clinical,communication);
+ const questions=q.schema.fields.map(questionField);const byKey=new Map(questions.map(x=>[x.q.key,x]));function refreshQuestions(){for(const x of questions){const c=x.q.showIf,source=c&&byKey.get(c.key);x.wrap.hidden=!!c&&(!source||source.wrap.hidden||source.value()!==c.equals);if(x.wrap.hidden)x.clear();}}for(const x of questions){x.wrap.addEventListener("input",refreshQuestions);x.wrap.addEventListener("change",refreshQuestions);}refreshQuestions();const identity=el("div",undefined,"form-section"),identityGrid=el("div",undefined,"identity-grid");identityGrid.append(name.wrap,dob.wrap,sex.wrap,country.wrap,city.wrap);identity.append(el("h3","01  بيانات المريض"),identityGrid);const clinical=el("div",undefined,"form-section");clinical.append(el("h3","02  القصة المرضية"),...questions.map(x=>x.wrap));const communication=el("div",undefined,"form-section");communication.append(el("h3","03  طريقة التواصل"),channel.wrap,phone.wrap,wa.wrap);fields.append(identity,clinical,communication);
  const consent=check("قرأت سياسة الخصوصية وأوافق عليها."),urgent=check("أؤكد أن الطلب غير إسعافي وأنني لن أنتظر الرد عند ظهور أعراض عاجلة.");
  const policy=el("p",service.privacy_text,"privacy-copy"),receipt=el("div",undefined,"receipt");receipt.hidden=true;
  const submit=button("إرسال الاستشارة",async()=>{
  if(busy)return;
- const payload={routeId:route.id,version:q.version,answers:Object.fromEntries(questions.filter(x=>x.input.value.trim()).map(x=>[x.q.key,x.input.value.trim()])),privacyVersion:service.consent_version,privacyAccepted:consent.input.checked,urgent:urgent.input.checked?"no":"unknown",fullName:name.input.value.trim(),dateOfBirth:dob.input.value,sex:sex.input.value,country:country.input.value.trim(),city:city.input.value.trim(),phone:channel.input.value==="whatsapp"?phone.input.value.trim():null,preferredChannel:channel.input.value,whatsappConsent:channel.input.value==="whatsapp"&&wa.input.checked};
- if(!consent.input.checked||!urgent.input.checked||payload.fullName.length<2||!payload.dateOfBirth||payload.dateOfBirth>dob.input.max||!payload.sex||payload.country.length<2||!payload.city||questions.some(x=>x.q.required&&!x.input.value.trim())||(payload.preferredChannel==="whatsapp"&&(!payload.whatsappConsent||!/^\+[1-9][0-9]{7,14}$/.test(payload.phone)))){showNotice("أكمل المعلومات المطلوبة والموافقات.");return;}
+ const payload={routeId:route.id,version:q.version,answers:Object.fromEntries(questions.filter(x=>!x.wrap.hidden&&x.value()).map(x=>[x.q.key,x.value()])),privacyVersion:service.consent_version,privacyAccepted:consent.input.checked,urgent:urgent.input.checked?"no":"unknown",fullName:name.input.value.trim(),dateOfBirth:dob.input.value,sex:sex.input.value,country:country.input.value.trim(),city:city.input.value.trim(),phone:channel.input.value==="whatsapp"?phone.input.value.trim():null,preferredChannel:channel.input.value,whatsappConsent:channel.input.value==="whatsapp"&&wa.input.checked};
+ if(!consent.input.checked||!urgent.input.checked||payload.fullName.length<2||!payload.dateOfBirth||payload.dateOfBirth>dob.input.max||!payload.sex||payload.country.length<2||!payload.city||questions.some(x=>!x.wrap.hidden&&x.q.required&&!x.value())||(payload.preferredChannel==="whatsapp"&&(!payload.whatsappConsent||!/^\+[1-9][0-9]{7,14}$/.test(payload.phone)))){showNotice("أكمل المعلومات المطلوبة والموافقات.");return;}
  const snapshot=JSON.stringify(payload);if(pending&&pending.snapshot!==snapshot){showNotice("لا تغيّر البيانات أثناء إعادة محاولة غير مؤكدة.");return;}
  if(!pending){const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");pending={reference:crypto.randomUUID(),token,snapshot};}
  const credentials={reference:pending.reference,token:pending.token};
