@@ -10,6 +10,33 @@ function choice(label,options){const wrap=el("label",undefined,"field");wrap.app
 function check(label){const wrap=el("label",undefined,"check"),input=el("input");input.type="checkbox";wrap.append(input,el("span",label));return{wrap,input};}
 function showNotice(text){notice.textContent=text;}
 function reset(){epoch++;content.replaceChildren();showNotice("");}
+function activeTab(tab){newBtn.setAttribute("aria-pressed",String(tab==="new"));trackBtn.setAttribute("aria-pressed",String(tab==="track"));}
+const routeIcons={
+cardiology:"M20 9c0 4-8 9-8 9S4 13 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z|M3 12h5l2-3 3 6 2-3h6",
+radiology:"M4 4h16v16H4z|M12 7v10|M8 9l4 2 4-2|M8 15l4-2 4 2",
+internal_medicine:"M5 3v6a5 5 0 0 0 10 0V3|M3 3h4|M13 3h4|M10 14v2a4 4 0 0 0 8 0v-2|M18 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4",
+dermatology:"M4 7c4-3 12-3 16 0|M4 12c4-3 12-3 16 0|M4 17c4-3 12-3 16 0|M8 9v.1M15 14v.1",
+neurology:"M12 4c-3-3-7 0-7 3-4 2-3 7 0 8 0 4 5 5 7 2 2 3 7 2 7-2 3-1 4-6 0-8 0-3-4-6-7-3Z|M12 4v13|M8 7l1 3-2 2|M16 7l-1 3 2 2",
+ent:"M15 16c0-3 4-4 4-8a7 7 0 1 0-14 0|M9 8a3 3 0 1 1 6 0c0 2-3 3-3 5v3a3 3 0 0 1-6 0|M6 8v1",
+pharmacy:"M7 18a5 5 0 0 1 0-7l4-4a5 5 0 0 1 7 7l-4 4a5 5 0 0 1-7 0Z|M9 9l6 6",
+nutrition:"M12 7c-7-6-12 5-5 12 2 2 4 0 5 0s3 2 5 0c7-7 2-18-5-12Z|M12 7c0-3 2-5 5-5",
+general_surgery:"M5 19l4-4|M7 13l4 4 8-8-4-4-8 8Z|M16 4l4 4",
+psychiatry:"M7 20v-4l-3-2 2-4a7 7 0 1 1 12 5v5|M10 9c0-2 4-2 4 0 0 2-2 3-2 3|M12 15v.1",
+orthopedics:"M8 8a3 3 0 1 0-4-4 3 3 0 0 0 0 5l11 11a3 3 0 0 0 5 0 3 3 0 1 0-4-4L8 8Z",
+physiotherapy:"M12 4a2 2 0 1 0 0 .1|M4 11l5-3 4 3 5-2|M12 10l-2 6-5 4|M10 16l6 1 3 3",
+endocrinology:"M12 11C7 1 2 5 5 12s7 5 7-1c5-10 10-6 7 1s-7 5-7-1Z|M12 11v5",
+urology:"M10 5C4 1 1 12 6 15c3 2 5-2 4-5|M14 5c6-4 9 7 4 10-3 2-5-2-4-5|M10 12v4l2 3 2-3v-4",
+family_medicine:"M3 11l9-7 9 7|M5 10v10h14V10|M12 12v6|M9 15h6",
+dentistry:"M7 4c-5 0-5 7-2 11 1 2 1 5 3 5s2-6 4-6 2 6 4 6 2-3 3-5c3-4 3-11-2-11-2 0-3 2-5 2S9 4 7 4Z",
+oncology:"M8 20 17 9c3-5-7-8-10-3-2 4 4 10 10 14|M8 7l5 7",
+ophthalmology:"M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z|M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6",
+gynecology:"M12 12c-7 0-8-8-4-8 2 0 2 3 4 3s2-3 4-3c4 0 3 8-4 8Z|M12 12v8|M9 17h6",
+obstetrics:"M12 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6|M10 10c-4 3-4 7 1 9h6|M15 11c5 1 5 7 0 8",
+pediatrics:"M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16|M9 11v.1M15 11v.1M9 15c2 2 4 2 6 0",
+emergency:"M4 4h16v16H4z|M12 7v10|M7 12h10"
+};
+function medicalIcon(id){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.65");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");for(const d of (routeIcons[id]||"M12 4v16|M4 12h16").split("|")){const path=document.createElementNS(ns,"path");path.setAttribute("d",d);svg.append(path);}return svg;}
+function normalizeSearch(value){return value.normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[\u064b-\u065f\u0640]/g,"").trim().toLowerCase();}
 async function api(action,payload={},credentials){
  const request={action,payload,...(credentials||{})};
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
@@ -20,7 +47,7 @@ async function init(){
  reset();service=null;tabs.hidden=true;status.replaceChildren(el("h2","جارٍ التحقق من جاهزية الخدمة"));
  try{const s=await api("status");if(!s||typeof s.intake_open!=="boolean"||typeof s.workspace_open!=="boolean"||!Array.isArray(s.routes))throw Error("Invalid");
  service=s;const open=s.intake_open&&s.workspace_open&&s.routes.length>0&&typeof s.privacy_text==="string"&&s.privacy_text.trim().length>=100&&typeof s.consent_version==="string";
- status.replaceChildren(el("h2",open?"أهلاً بك في MedLife Care":"الخدمة قيد التجهيز"),el("p",open?"لا تحتاج إلى حساب. احتفظ برمز المتابعة السري الخاص بك.":"استقبال الاستشارات الفعلية غير متاح حالياً. لا تدخل أو ترسل معلومات صحية إلى قنوات غير معتمدة."));
+ status.replaceChildren(el("h2",open?"أهلاً بك في MedLife Care":"الخدمة قيد التجهيز"),el("p",open?"اختر الخدمة التي ترغب بها، واحتفظ ببيانات المتابعة بعد إرسال طلبك.":"استقبال الاستشارات الفعلية غير متاح حالياً. لا تدخل أو ترسل معلومات صحية إلى قنوات غير معتمدة."));
  if(!open){
   const connectionText=s.connection==="verified"?"تم التحقق من الاتصال الآمن. استقبال الطلبات بانتظار اعتماد الإطلاق.":s.connection==="status_only"?"تم التحقق من حالة الخدمة؛ الاتصال الخاص لم يكتمل.":"تعذر التحقق من الاتصال الخاص. يرجى إعادة المحاولة لاحقاً.";
   status.append(el("p",connectionText,"muted"));
@@ -29,13 +56,21 @@ async function init(){
  if(open)showRoutes();else if(s.workspace_open)showTracking();else status.append(button("إعادة التحقق",init,"secondary"));
  }catch{status.replaceChildren(el("h2","تعذر التحقق من جاهزية الخدمة"),el("p","لم يتم فتح نموذج الاستشارة."),button("إعادة المحاولة",init,"secondary"));}
 }
-function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;content.append(el("h2","اختر الاختصاص الطبي"));const grid=el("div",undefined,"route-grid");for(const r of service.routes){grid.append(button(r.label,()=>loadRoute(r),"route"));}content.append(grid);}
-async function loadRoute(route){reset();const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!Array.isArray(q.schema?.fields)||q.schema.fields.length<1||q.schema.fields.length>60||!q.schema.fields.every(x=>typeof x.key==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(x.key)&&typeof x.label==="string"&&typeof x.required==="boolean")||new Set(q.schema.fields.map(x=>x.key)).size!==q.schema.fields.length||!q.schema.fields.some(x=>x.key==="complaint"&&x.required))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
+function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;activeTab("new");
+ const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",service.routes.length+" اختصاص","route-count");head.append(title,count);
+ const searchWrap=el("label",undefined,"route-search"),search=el("input");search.type="search";search.placeholder="ابحث عن اختصاص طبي...";search.setAttribute("aria-label","البحث عن اختصاص طبي");search.autocomplete="off";searchWrap.append(search);
+ const grid=el("div",undefined,"route-grid"),empty=el("p","لا توجد اختصاصات مطابقة لبحثك.","route-empty");empty.hidden=true;
+ const aliases={gynecology:"نسائية نساء",obstetrics:"حمل ولادة توليد",internal_medicine:"داخلية باطني",dermatology:"جلدية جلد",ent:"اذن انف حنجرة",dentistry:"اسنان",cardiology:"قلب",ophthalmology:"عيون عين",orthopedics:"عظام عظمية",psychiatry:"نفسي نفسية",neurology:"اعصاب عصبية",pharmacy:"صيدلة دواء ادوية",endocrinology:"غدد سكري",urology:"بولية مسالك",nutrition:"غذاء تغذية",physiotherapy:"فيزيو علاج طبيعي"};
+ const cards=service.routes.map(r=>{const b=button("",()=>loadRoute(r),"route");const icon=el("span",undefined,"route-icon");icon.append(medicalIcon(r.id));b.append(icon,el("span",r.label,"route-label"),el("span","‹","route-arrow"));b.lastChild.setAttribute("aria-hidden","true");grid.append(b);return{b,search:normalizeSearch(r.label+" "+(aliases[r.id]||""))};});
+ search.addEventListener("input",()=>{const value=normalizeSearch(search.value);let visible=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden)visible++;}count.textContent=visible+" اختصاص";empty.hidden=visible!==0;});
+ content.append(head,el("p","حدد الاختصاص الأقرب إلى حالتك لعرض الاستبيان المناسب.","route-intro"),searchWrap,grid,empty);
+}
+async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!Array.isArray(q.schema?.fields)||q.schema.fields.length<1||q.schema.fields.length>60||!q.schema.fields.every(x=>typeof x.key==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(x.key)&&typeof x.label==="string"&&typeof x.required==="boolean")||new Set(q.schema.fields.map(x=>x.key)).size!==q.schema.fields.length||!q.schema.fields.some(x=>x.key==="complaint"&&x.required))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
 function renderIntake(route,q){
- content.replaceChildren(el("h2",route.label),el("p","التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية."),el("p",waitingNote));
+ content.replaceChildren(button("‹ العودة إلى الاختصاصات",showRoutes,"back-link"),el("h2",route.label),el("p","التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية.","muted"),el("p",waitingNote,"waiting-note"));
  const fields=el("div",undefined,"fields"),name=field("الاسم الكامل"),dob=field("تاريخ الميلاد","date"),sex=choice("الجنس",[["","اختر"],["female","أنثى"],["male","ذكر"],["prefer_not","أفضل عدم الإجابة"]]),country=field("الدولة","text",100),city=field("المدينة","text",100),channel=choice("طريقة الرد",[["platform","من خلال الموقع"],["whatsapp","واتساب بموافقتي"]]),phone=field("رقم واتساب مع رمز الدولة","tel",16),wa=check("أوافق على تواصل الطبيب عبر واتساب لهذا الطلب فقط.");
- const today=new Date();today.setFullYear(today.getFullYear()-18);dob.input.max=today.toISOString().slice(0,10);phone.input.dir="ltr";phone.wrap.hidden=wa.wrap.hidden=true;channel.input.onchange=()=>{phone.wrap.hidden=wa.wrap.hidden=channel.input.value!=="whatsapp";wa.input.checked=false;};
- const questions=q.schema.fields.map(x=>({q:x,...field(x.label+(x.required?" *":""),"textarea",1500)}));fields.append(name.wrap,dob.wrap,sex.wrap,country.wrap,city.wrap,...questions.map(x=>x.wrap),channel.wrap,phone.wrap,wa.wrap);
+ const today=new Date();today.setFullYear(today.getFullYear()-18);dob.input.max=today.toISOString().slice(0,10);const ageInfo=el("small","يُحسب العمر تلقائياً من تاريخ الميلاد.");dob.wrap.append(ageInfo);dob.input.addEventListener("input",()=>{const p=dob.input.value.split("-").map(Number),now=new Date();let age=now.getFullYear()-p[0];if(now.getMonth()+1<p[1]||(now.getMonth()+1===p[1]&&now.getDate()<p[2]))age--;ageInfo.textContent=dob.input.value&&Number.isInteger(age)&&age>=0&&age<=125?"العمر: "+age+" سنة":"يُحسب العمر تلقائياً من تاريخ الميلاد.";});phone.input.dir="ltr";phone.wrap.hidden=wa.wrap.hidden=true;channel.input.onchange=()=>{phone.wrap.hidden=wa.wrap.hidden=channel.input.value!=="whatsapp";wa.input.checked=false;};
+ const questions=q.schema.fields.map(x=>({q:x,...field(x.label+(x.required?" *":""),"textarea",1500)}));const identity=el("div",undefined,"form-section"),identityGrid=el("div",undefined,"identity-grid");identityGrid.append(name.wrap,dob.wrap,sex.wrap,country.wrap,city.wrap);identity.append(el("h3","01  بيانات المريض"),identityGrid);const clinical=el("div",undefined,"form-section");clinical.append(el("h3","02  القصة المرضية"),...questions.map(x=>x.wrap));const communication=el("div",undefined,"form-section");communication.append(el("h3","03  طريقة التواصل"),channel.wrap,phone.wrap,wa.wrap);fields.append(identity,clinical,communication);
  const consent=check("قرأت سياسة الخصوصية وأوافق عليها."),urgent=check("أؤكد أن الطلب غير إسعافي وأنني لن أنتظر الرد عند ظهور أعراض عاجلة.");
  const policy=el("p",service.privacy_text,"privacy-copy"),receipt=el("div",undefined,"receipt");receipt.hidden=true;
  const submit=button("إرسال الاستشارة",async()=>{
@@ -53,7 +88,7 @@ function renderIntake(route,q){
  });
  content.append(fields,el("h3","سياسة الخصوصية"),policy,consent.wrap,urgent.wrap,el("p","إرفاق التقارير غير متاح حتى استكمال الحماية الخاصة بالملفات.","muted"),submit,receipt);
 }
-function showTracking(initial){if(busy)return;reset();if(!service?.workspace_open)return;const reference=field("الرقم المرجعي","text",36),secret=field("رمز المتابعة السري","password",64);reference.input.dir=secret.input.dir="ltr";reference.input.value=initial?.reference??"";secret.input.value=initial?.token??"";const details=el("div");let selected=null;
+function showTracking(initial){if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");const reference=field("الرقم المرجعي","text",36),secret=field("رمز المتابعة السري","password",64);reference.input.dir=secret.input.dir="ltr";reference.input.value=initial?.reference??"";secret.input.value=initial?.token??"";const details=el("div");let selected=null;
  const open=button("عرض الاستشارة",async()=>{if(busy)return;const c={reference:reference.input.value.trim().toLowerCase(),token:secret.input.value.trim().toLowerCase()};if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(c.reference)||!/^[0-9a-f]{64}$/.test(c.token)){showNotice("تحقق من الرقم المرجعي والرمز السري.");return;}busy=true;open.disabled=true;details.replaceChildren();showNotice("جارٍ التحقق...");try{const d=await api("read",{},c);if(d.reference!==c.reference||!labels[d.status]||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");selected=c;details.append(el("h3",labels[d.status]));if(!d.messages.length)details.append(el("p","لا توجد رسائل بعد."));for(const m of d.messages){const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));details.append(box);}if(d.status==="needs_info"){const reply=field("المعلومات الإضافية","textarea",12000);details.append(reply.wrap,button("إرسال الرد",()=>action("reply",{body:reply.input.value.trim()})));}if(["queued","assigned","in_review","needs_info"].includes(d.status))details.append(button("إلغاء الطلب",()=>{if(confirm("هل تريد إلغاء الاستشارة؟"))action("cancel");},"secondary"));details.append(button("سحب موافقة واتساب",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));showNotice("");}catch{selected=null;showNotice("تعذر فتح الاستشارة. تحقق من الرقم والرمز أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}});
  async function action(a,p={}){if(busy||!selected)return;busy=true;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");showNotice("تم تسجيل الإجراء. حدّث تفاصيل الطلب.");details.replaceChildren();}catch{showNotice("لم يتم تأكيد الإجراء. حدّث الطلب قبل المحاولة.");}finally{busy=false;}}
  content.append(el("h2","متابعة الاستشارة"),reference.wrap,secret.wrap,open,details,button("إخفاء البيانات",()=>{if(busy)return;selected=null;reference.input.value=secret.input.value="";details.replaceChildren();showNotice("");},"secondary"));
