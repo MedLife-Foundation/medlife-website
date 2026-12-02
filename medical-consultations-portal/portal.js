@@ -55,6 +55,17 @@ ophthalmology:"M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z|M12 9a3 3 0 1 0 0 6 
 gynecology:"M12 12c-7 0-8-8-4-8 2 0 2 3 4 3s2-3 4-3c4 0 3 8-4 8Z|M12 12v8|M9 17h6",
 obstetrics:"M12 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6|M10 10c-4 3-4 7 1 9h6|M15 11c5 1 5 7 0 8",
 pediatrics:"M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16|M9 11v.1M15 11v.1M9 15c2 2 4 2 6 0",
+gastroenterology:"M12 3v6c0 2 1 3 3 3s3-2 4-1c4 4-2 10-7 10-4 0-7-3-7-7 0-3 2-5 4-5V3",
+hematology:"M12 3C9 8 6 11 6 15a6 6 0 0 0 12 0c0-4-3-7-6-12Z|M9 15c0 2 1 3 3 3",
+nephrology:"M9 4C3 2 2 8 3 13c1 5 5 7 7 3 1-2-2-3-2-5 0-3 4-4 1-7Z|M15 4c6-2 7 4 6 9-1 5-5 7-7 3-1-2 2-3 2-5 0-3-4-4-1-7Z|M10 16v4M14 16v4",
+rheumatology:"M5 3l6 6-2 2-6-6|M13 15l6 6 2-2-6-6|M8 13l5-5|M11 16l5-5|M13 8a3 3 0 1 1 3 3",
+laboratory_medicine:"M8 3h8M10 3v7L5 18c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-8V3|M8 15h8|M11 18h2",
+infectious_diseases:"M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10Z|M12 3v4M12 17v4M3 12h4M17 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3|M10 11h.1M14 13h.1",
+pulmonology:"M12 3v10M12 10l-3 3M12 10l3 3|M9 5c-4 0-7 7-7 12 0 3 4 4 8 1V8|M15 5c4 0 7 7 7 12 0 3-4 4-8 1V8",
+allergy_immunology:"M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z|M8 12h8M12 8v8",
+neurosurgery:"M12 3a7 7 0 0 0-7 7v3l-2 3h4v5h10v-5a7 7 0 0 0-5-13Z|M10 8l2 2 2-3M12 10v4",
+vascular_surgery:"M12 21V10L5 3M12 10l7-7M8 6V3M16 6h4M12 16l-6 4M12 16l6 4",
+plastic_surgery:"M12 3a7 7 0 0 0-7 7v4c0 4 3 7 7 7s7-3 7-7v-4a7 7 0 0 0-7-7Z|M8 10h1M15 10h1M10 16c1 1 3 1 4 0|M12 11l-1 3h2",
 emergency:"M4 4h16v16H4z|M12 7v10|M7 12h10"
 };
 function medicalIcon(id){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.65");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");for(const d of (routeIcons[id]||"M12 4v16|M4 12h16").split("|")){const path=document.createElementNS(ns,"path");path.setAttribute("d",d);svg.append(path);}return svg;}
@@ -161,13 +172,25 @@ function showSpecialtyGuide(){
  content.append(section);
 }
 function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;activeTab("new");
- const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",service.routes.length+" اختصاص","route-count");head.append(title,count);
+ const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",undefined,"route-count");head.append(title,count);
  const searchWrap=el("label",undefined,"route-search"),search=el("input");search.type="search";search.placeholder="ابحث عن اختصاص طبي...";search.setAttribute("aria-label","البحث عن اختصاص طبي");search.autocomplete="off";searchWrap.append(search);
- const grid=el("div",undefined,"route-grid"),empty=el("p","لا توجد اختصاصات مطابقة لبحثك.","route-empty");empty.hidden=true;
- const aliases={gynecology:"نسائية نساء",obstetrics:"حمل ولادة توليد",internal_medicine:"داخلية باطني",dermatology:"جلدية جلد",ent:"اذن انف حنجرة",dentistry:"اسنان",cardiology:"قلب",ophthalmology:"عيون عين",orthopedics:"عظام عظمية",psychiatry:"نفسي نفسية",neurology:"اعصاب عصبية",pharmacy:"صيدلة دواء ادوية",endocrinology:"غدد سكري",urology:"بولية مسالك",nutrition:"غذاء تغذية",physiotherapy:"فيزيو علاج طبيعي"};
- const cards=service.routes.map(r=>{const b=button("",()=>loadRoute(r),"route");const icon=el("span",undefined,"route-icon");icon.append(medicalIcon(r.id));b.append(icon,el("span",r.label,"route-label"),el("span","‹","route-arrow"));b.lastChild.setAttribute("aria-hidden","true");grid.append(b);return{b,search:normalizeSearch(r.label+" "+(aliases[r.id]||""))};});
- search.addEventListener("input",()=>{const value=normalizeSearch(search.value);let visible=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden)visible++;}count.textContent=visible+" اختصاص";empty.hidden=visible!==0;});
- const guide=el("div",undefined,"form-section");guide.append(el("h3","لا أعرف الاختصاص المناسب"),el("p","نساعدك في اختيار القسم الأقرب إلى شكواك، دون تسجيل دخول أو تشخيص آلي.","route-intro"),button("ساعدني في اختيار الاختصاص",showSpecialtyGuide,"secondary"));content.append(head,el("p","حدد الاختصاص الأقرب إلى حالتك لعرض الاستبيان المناسب.","route-intro"),guide,searchWrap,grid,empty);
+ const directory=el("div",undefined,"route-directory"),empty=el("p","لا توجد اختصاصات مطابقة لبحثك.","route-empty");empty.hidden=true;
+ const live=new Map(service.routes.map(r=>[r.id,r]));
+ // Approved maternal and pediatric routes may remain unavailable until clinician readiness.
+ const pendingSpecial=[{id:"gynecology",label:"النسائية"},{id:"obstetrics",label:"التوليد والحمل وما بعد الولادة"},{id:"pediatrics",label:"طب الأطفال"}].filter(r=>!live.has(r.id));
+ const all=new Map([...service.routes,...pendingSpecial].map(r=>[r.id,r]));
+ const groups=[
+ ["الطب العام والأمراض الباطنة",["family_medicine","internal_medicine","cardiology","pulmonology","gastroenterology","nephrology","endocrinology","hematology","rheumatology","infectious_diseases","allergy_immunology","neurology","oncology"]],
+ ["صحة المرأة والطفل",["gynecology","obstetrics","pediatrics"]],
+ ["الاختصاصات الجراحية",["general_surgery","orthopedics","urology","neurosurgery","vascular_surgery","plastic_surgery"]],
+ ["الاختصاصات الأخرى",["dermatology","ent","ophthalmology","dentistry","psychiatry"]],
+ ["الخدمات الطبية المساندة",["pharmacy","nutrition","physiotherapy","radiology","laboratory_medicine"]]
+ ];
+ const aliases={gynecology:"نسائية نساء",obstetrics:"حمل ولادة توليد",pediatrics:"اطفال طفل رضيع",family_medicine:"عام اسرة عائلة",internal_medicine:"داخلية باطني",dermatology:"جلدية جلد",ent:"اذن انف حنجرة",dentistry:"اسنان",cardiology:"قلب",ophthalmology:"عيون عين",orthopedics:"عظام عظمية",psychiatry:"نفسي نفسية",neurology:"اعصاب عصبية",pharmacy:"صيدلة دواء ادوية",endocrinology:"غدد سكري",urology:"بولية مسالك",nutrition:"غذاء تغذية",physiotherapy:"فيزيو علاج طبيعي",pulmonology:"صدر رئة ربو تنفس",gastroenterology:"هضم معدة امعاء كبد",nephrology:"كلية كلى",hematology:"دم فقر دم",rheumatology:"روماتيزم مفاصل",infectious_diseases:"عدوى انتان",allergy_immunology:"حساسية مناعة",laboratory_medicine:"تحاليل مخبر",radiology:"تصوير اشعة",vascular_surgery:"اوعية شرايين اوردة",plastic_surgery:"ترميم تجميل",neurosurgery:"جراحة اعصاب",oncology:"سرطان اورام"};
+ const sections=[],used=new Set();function group(label,ids){const section=el("section",undefined,"route-category"),heading=el("h3",label,"route-category-title"),grid=el("div",undefined,"route-grid"),cards=[];for(const id of ids){const r=all.get(id);if(!r||used.has(id))continue;used.add(id);const available=live.has(id),b=button("",()=>{if(available)loadRoute(live.get(id));},"route"),icon=el("span",undefined,"route-icon"),name=el("span",undefined,"route-label");icon.append(medicalIcon(id));name.append(el("span",r.label));if(!available){b.disabled=true;b.classList.add("route-unavailable");name.append(el("small","بانتظار توفر الطبيب","route-availability"));}b.append(icon,name);if(available){const arrow=el("span","‹","route-arrow");arrow.setAttribute("aria-hidden","true");b.append(arrow);}grid.append(b);cards.push({b,available,search:normalizeSearch(r.label+" "+(aliases[id]||""))});}if(cards.length){section.append(heading,grid);directory.append(section);sections.push({section,cards});}}
+ for(const [label,ids] of groups)group(label,ids);group("اختصاصات إضافية",[...all.keys()].filter(id=>!used.has(id)));
+ function filter(){const value=normalizeSearch(search.value);let shown=0,available=0;for(const {section,cards} of sections){let n=0;for(const card of cards){card.b.hidden=!card.search.includes(value);if(!card.b.hidden){n++;shown++;if(card.available)available++;}}section.hidden=n===0;}count.textContent=shown+" اختصاص · "+available+" متاح";empty.hidden=shown!==0;}search.addEventListener("input",filter);filter();
+ const guide=el("div",undefined,"form-section route-guide");guide.append(el("h3","لا أعرف الاختصاص المناسب"),el("p","نساعدك في اختيار القسم الأقرب إلى شكواك.","route-intro"),button("ساعدني في اختيار الاختصاص",showSpecialtyGuide,"secondary"));content.append(head,el("p","اختر من الاختصاصات المتاحة. يظهر الاختصاص غير الجاهز بعبارة انتظار توفر الطبيب.","route-intro"),searchWrap,guide,directory,empty);
 }
 async function loadRoute(route){reset();activeTab("new");const current=epoch;content.append(el("p","جارٍ تحميل الاستبيان المعتمد..."));try{const q=await api("questionnaire",{routeId:route.id});if(current!==epoch)return;if(q.routeId!==route.id||q.version!==route.version||!validateQuestionFields(q.schema?.fields))throw Error("Invalid");renderIntake(route,q);}catch{if(current===epoch)content.replaceChildren(el("p","تعذر تحميل الاستبيان المعتمد."),button("العودة للاختصاصات",showRoutes,"secondary"));}}
 const allowedAttachmentTypes=new Set(["image/jpeg","image/png","image/webp"]),attachmentLimit=10485760;
