@@ -242,21 +242,36 @@ async function attachmentApi(op,credentials,file,requestId){
  const h={"X-Care-Operation":op};
  if(credentials){h["X-Care-Reference"]=credentials.reference;h["X-Care-Token"]=credentials.token;}
  if(file){h["Content-Type"]=file.type;h["X-Care-Size"]=String(file.size);h["X-Care-Request"]=requestId;}
- // Safari may send Origin: null on same-origin POST with no-referrer.
- // Only the public status is GET; upload and list keep strict same-origin authorization.
- const res=await fetch("/api/care-attachments",{method:op==="status"?"GET":"POST",headers:op==="status"?undefined:h,body:file??undefined,credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:AbortSignal.timeout(50000)});
- if(!res.ok)throw Error("Unavailable");return res.json();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),op==="status"?10000:50000);
+ try{
+  const res=await fetch("/api/care-attachments",{method:op==="status"?"GET":"POST",headers:op==="status"?undefined:h,body:file??undefined,credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
+  if(!res.ok){const e=Error("Unavailable");e.httpStatus=res.status;throw e;}return await res.json();
+ }finally{clearTimeout(timer);}
+}
+// Share the read-only readiness check; never cache patient files or authorization.
+let attachmentReadiness=null,attachmentReadinessUntil=0,attachmentReadinessPending=null,attachmentStatusBlockedUntil=0;
+async function checkAttachmentReadiness(){
+ if(Date.now()<attachmentStatusBlockedUntil){const e=Error("Rate limited");e.httpStatus=429;throw e;}
+ if(attachmentReadiness&&Date.now()<attachmentReadinessUntil)return attachmentReadiness;
+ if(attachmentReadinessPending)return attachmentReadinessPending;
+ attachmentReadinessPending=(async()=>{
+  for(let attempt=0;attempt<3;attempt++){
+   try{const result=await attachmentApi("status");if(typeof result?.available!=="boolean")throw Error("Invalid readiness");attachmentReadiness=result;attachmentReadinessUntil=Date.now()+(result.available?60000:10000);return result;}
+   catch(error){if(error?.httpStatus===429)attachmentStatusBlockedUntil=Date.now()+60000;if([400,401,403,409,429].includes(error?.httpStatus)||attempt===2)throw error;await new Promise(resolve=>setTimeout(resolve,750*(attempt+1)));}
+  }
+ })();
+ try{return await attachmentReadinessPending;}finally{attachmentReadinessPending=null;}
 }
 function attachmentPicker(){
- const wrap=el("section",undefined,"form-section attachment-picker"),title=el("h3","03  الصور والتقارير الطبية"),hint=el("p","جارٍ التحقق من جاهزية المرفقات...","muted"),input=el("input"),list=el("div");input.type="file";input.accept="image/jpeg,image/png,image/webp";input.multiple=true;input.setAttribute("aria-label","إرفاق صور أو تقارير");input.hidden=true;input.disabled=true;
+ const wrap=el("section",undefined,"form-section attachment-picker"),title=el("h3","03  الصور والتقارير الطبية"),hint=el("p","اختياري. اختر الصور الآن؛ تُرفع بعد تسجيل الاستشارة.","muted"),input=el("input"),list=el("div"),connection=el("p","جارٍ التحقق من اتصال المرفقات في الخلفية...","muted");input.type="file";input.accept="image/jpeg,image/png,image/webp";input.multiple=true;input.setAttribute("aria-label","إرفاق صور أو تقارير");
  let chosen=[];
- input.addEventListener("change",()=>{const files=[...input.files];input.value="";if(files.some(f=>!allowedAttachmentTypes.has(f.type)||f.size<1||f.size>attachmentLimit)||chosen.length+files.length>5){hint.textContent="اختر حتى 5 ملفات JPG أو PNG أو WEBP، بحد 10 MB لكل ملف.";return;}chosen.push(...files.map(file=>({file,id:crypto.randomUUID()})));paint();});
- function paint(){list.replaceChildren();for(const item of chosen){const row=el("div",undefined,"attachment-row");row.append(el("span",item.file.name+" · "+(item.file.size/1048576).toFixed(2)+" MB"),button("إزالة",()=>{if(busy)return;chosen=chosen.filter(x=>x!==item);paint();},"secondary"));list.append(row);}hint.textContent="اختياري. حتى 5 ملفات، 10 MB لكل ملف. تُرسل بعد تسجيل الاستشارة وتُتاح للطبيب المخوّل. صوّر التقرير الطبي إذا كان بصيغة PDF.";}
- const retry=button("إعادة التحقق من المرفقات",()=>void init(),"secondary");retry.hidden=true;wrap.append(title,hint,input,list,retry);
+ input.addEventListener("change",()=>{if(busy)return;const files=[...input.files];input.value="";if(files.some(f=>!allowedAttachmentTypes.has(f.type)||f.size<1||f.size>attachmentLimit)||chosen.length+files.length>5){hint.textContent="اختر حتى 5 ملفات JPG أو PNG أو WEBP، بحد 10 MB لكل ملف.";return;}chosen.push(...files.map(file=>({file,id:crypto.randomUUID()})));paint();});
+ function paint(){list.replaceChildren();for(const item of chosen){const row=el("div",undefined,"attachment-row");row.append(el("span",item.file.name+" · "+(item.file.size/1048576).toFixed(2)+" MB — محدد ولم يُرفع بعد"),button("إزالة",()=>{if(busy)return;chosen=chosen.filter(x=>x!==item);paint();},"secondary"));list.append(row);}hint.textContent="اختياري. حتى 5 صور JPG أو PNG أو WEBP، 10 MB لكل ملف. تبقى على جهازك حتى تسجيل الاستشارة؛ صوّر التقرير إذا كان PDF.";}
+ const retry=button("إعادة التحقق من الاتصال",()=>void init(),"secondary");retry.hidden=true;wrap.append(title,hint,input,list,connection,retry);paint();
  let checking=false;
- async function init(){if(checking)return;checking=true;retry.hidden=true;hint.textContent="جارٍ التحقق من جاهزية المرفقات...";try{const result=await attachmentApi("status");if(result.available===true){input.hidden=false;input.disabled=false;paint();}else{hint.textContent="رفع المرفقات غير متاح حالياً. يمكنك إعادة المحاولة دون فقدان إجاباتك.";retry.hidden=false;}}catch{hint.textContent="تعذر الاتصال بخدمة المرفقات. أعد المحاولة دون فقدان إجاباتك.";retry.hidden=false;}finally{checking=false;}}
+ async function init(){if(checking)return;checking=true;retry.hidden=true;connection.textContent="جارٍ التحقق من اتصال المرفقات في الخلفية...";try{const result=await checkAttachmentReadiness();connection.textContent=result.available?"خدمة الرفع متاحة. لا تُرفع الصور إلا بعد تسجيل الاستشارة.":"خدمة الرفع غير متاحة حالياً. يمكنك الاحتفاظ باختيارك أو إرسال الاستشارة دون صور وإضافتها لاحقاً.";retry.hidden=result.available;}catch(error){connection.textContent=error?.httpStatus===429?"تم بلوغ حد التحقق مؤقتاً. يمكنك اختيار الصور الآن؛ أعد التحقق بعد دقيقة.":"لم يتأكد الاتصال بعد. يمكنك اختيار الصور الآن؛ سيتم التحقق من الرفع بعد تسجيل الاستشارة.";retry.hidden=false;}finally{checking=false;}}
  void init();
- return {wrap,items:()=>chosen.slice(),clear:()=>{chosen=[];list.replaceChildren();}};
+ return {wrap,items:()=>chosen.slice(),clear:()=>{chosen=[];input.value="";paint();}};
 }
 async function uploadSelected(items,credentials,container){
  if(!items.length)return;
@@ -273,7 +288,7 @@ function mountTrackingAttachments(container,credentials,status,stillCurrent){
   try{const d=await attachmentApi("list",credentials);if(!stillCurrent())return;list.replaceChildren();const names={pending:"بانتظار الفحص",clean:"متاح للطبيب",unscanned:"متاح للطبيب — دون فحص مضاد الفيروسات",rejected:"لم يجتز الفحص",incomplete:"لم يكتمل رفعه"};const files=Array.isArray(d.files)?d.files:[];state.textContent=files.length?"المرفقات المسجلة: "+files.length:"لا توجد مرفقات مسجلة.";for(const f of files){list.append(el("p",(f.type==="application/pdf"?"تقرير PDF":"صورة طبية")+" · "+(f.size/1048576).toFixed(2)+" MB — "+(names[f.state]??"غير متاح"),"attachment-row"));}return files.length;}
   catch{if(stillCurrent())state.textContent="تعذر التحقق من حالة المرفقات.";return null;}
  }
- void (async()=>{const count=await refresh();if(!stillCurrent()||!["queued","assigned","in_review","needs_info","answered"].includes(status))return;try{const s=await attachmentApi("status");if(!stillCurrent()||s.available!==true||count===null||count>=5)return;const picker=attachmentPicker();picker.wrap.querySelector("h3").textContent="إضافة مرفقات جديدة";section.append(picker.wrap);const send=button("رفع الملفات المحددة",async()=>{if(busy||!stillCurrent())return;const items=picker.items();if(!items.length||items.length+count>5){showNotice("تحقق من عدد الملفات المحددة.");return;}busy=true;send.disabled=true;try{await uploadSelected(items,credentials,section);picker.clear();await refresh();}finally{busy=false;send.disabled=false;}},"primary");section.append(send);}catch{/* remain read-only */}})();
+ void (async()=>{const count=await refresh();if(!stillCurrent()||!["queued","assigned","in_review","needs_info","answered"].includes(status))return;try{if(!stillCurrent()||count===null||count>=5)return;const picker=attachmentPicker();picker.wrap.querySelector("h3").textContent="إضافة مرفقات جديدة";section.append(picker.wrap);const send=button("رفع الملفات المحددة",async()=>{if(busy||!stillCurrent())return;const items=picker.items();if(!items.length||items.length+count>5){showNotice("تحقق من عدد الملفات المحددة.");return;}busy=true;send.disabled=true;try{await uploadSelected(items,credentials,section);picker.clear();await refresh();}finally{busy=false;send.disabled=false;}},"primary");section.append(send);}catch{/* remain read-only */}})();
 }
 function renderIntake(route,q){
  const child=route.id==="pediatrics",special=["gynecology","obstetrics","pediatrics"].includes(route.id),safeAnswer="لا توجد أي من هذه العلامات";
