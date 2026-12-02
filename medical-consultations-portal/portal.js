@@ -175,7 +175,9 @@ async function attachmentApi(op,credentials,file,requestId){
  const h={"X-Care-Operation":op};
  if(credentials){h["X-Care-Reference"]=credentials.reference;h["X-Care-Token"]=credentials.token;}
  if(file){h["Content-Type"]=file.type;h["X-Care-Size"]=String(file.size);h["X-Care-Request"]=requestId;}
- const res=await fetch("/api/care-attachments",{method:"POST",headers:h,body:file??undefined,credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(50000)});
+ // Safari may send Origin: null on same-origin POST with no-referrer.
+ // Only the public status is GET; upload and list keep strict same-origin authorization.
+ const res=await fetch("/api/care-attachments",{method:op==="status"?"GET":"POST",headers:op==="status"?undefined:h,body:file??undefined,credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:AbortSignal.timeout(50000)});
  if(!res.ok)throw Error("Unavailable");return res.json();
 }
 function attachmentPicker(){
@@ -183,8 +185,9 @@ function attachmentPicker(){
  let chosen=[];
  input.addEventListener("change",()=>{const files=[...input.files];input.value="";if(files.some(f=>!allowedAttachmentTypes.has(f.type)||f.size<1||f.size>attachmentLimit)||chosen.length+files.length>5){hint.textContent="اختر حتى 5 ملفات JPG أو PNG أو WEBP، بحد 10 MB لكل ملف.";return;}chosen.push(...files.map(file=>({file,id:crypto.randomUUID()})));paint();});
  function paint(){list.replaceChildren();for(const item of chosen){const row=el("div",undefined,"attachment-row");row.append(el("span",item.file.name+" · "+(item.file.size/1048576).toFixed(2)+" MB"),button("إزالة",()=>{if(busy)return;chosen=chosen.filter(x=>x!==item);paint();},"secondary"));list.append(row);}hint.textContent="اختياري. حتى 5 ملفات، 10 MB لكل ملف. تُرسل بعد تسجيل الاستشارة وتُتاح للطبيب المخوّل. صوّر التقرير الطبي إذا كان بصيغة PDF.";}
- wrap.append(title,hint,input,list);
- async function init(){try{const result=await attachmentApi("status");if(result.available===true){input.hidden=false;input.disabled=false;paint();}else hint.textContent="رفع المرفقات غير متاح حالياً. لا ترسل تقاريرك عبر قنوات غير آمنة.";}catch{hint.textContent="تعذر التحقق من جاهزية رفع المرفقات.";} }
+ const retry=button("إعادة التحقق من المرفقات",()=>void init(),"secondary");retry.hidden=true;wrap.append(title,hint,input,list,retry);
+ let checking=false;
+ async function init(){if(checking)return;checking=true;retry.hidden=true;hint.textContent="جارٍ التحقق من جاهزية المرفقات...";try{const result=await attachmentApi("status");if(result.available===true){input.hidden=false;input.disabled=false;paint();}else{hint.textContent="رفع المرفقات غير متاح حالياً. يمكنك إعادة المحاولة دون فقدان إجاباتك.";retry.hidden=false;}}catch{hint.textContent="تعذر الاتصال بخدمة المرفقات. أعد المحاولة دون فقدان إجاباتك.";retry.hidden=false;}finally{checking=false;}}
  void init();
  return {wrap,items:()=>chosen.slice(),clear:()=>{chosen=[];list.replaceChildren();}};
 }
