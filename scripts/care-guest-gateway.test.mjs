@@ -101,3 +101,30 @@ test("patient questionnaire fallback preserves approved schema and security boun
   assert.deepEqual(calls,scenario==="fallback"?["GET","POST"]:["GET"],scenario);
  }
 });
+
+test("approved questionnaire snapshot opens instantly only for a verified exact live version",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const validate=source.slice(source.indexOf("function validateQuestionFields("),source.indexOf("function showNotice("));
+ const loader=source.slice(source.indexOf("async function readQuestionnaire("),source.indexOf("const allowedAttachmentTypes"));
+ const context={AbortController,setTimeout,clearTimeout,epoch:0,service:null,route:null,
+  reset(){},activeTab(){},el(){},button(){},showRoutes(){},
+  content:{append(){},replaceChildren(){}},renderIntake(){throw Error("Unexpected render");},
+  fetch:async()=>{throw Error("Unexpected network");}};
+ const snapshot=runPortalScenario(validate+loader+"\nObject.values(approvedQuestionnaireSnapshot);",context);
+ assert.ok(snapshot.length>0&&snapshot.length<=40);
+ for(const q of snapshot){
+  assert.ok(runPortalScenario("validateQuestionFields(approvedQuestionnaireSnapshot["+JSON.stringify(q.routeId)+"].schema.fields)",context));
+  const route={id:q.routeId,version:q.version,label:q.routeId};context.route=route;
+  context.service={connection:"verified",intake_open:true,workspace_open:true,routes:[route]};
+  let opened=false;context.renderIntake=()=>{opened=true;};
+  let requests=0;context.fetch=async()=>{requests++;throw Error("Network unavailable");};
+  await runPortalScenario("loadRoute(route);",context);
+  assert.equal(opened,true,q.routeId);assert.equal(requests,0,q.routeId);
+  context.route={...route,version:route.version+1};context.service.routes=[context.route];
+  assert.equal(runPortalScenario("localQuestionnaire(route)",context),null);
+  context.route=route;context.service.routes=[route];context.service.intake_open=false;
+  assert.equal(runPortalScenario("localQuestionnaire(route)",context),null);
+  context.service.intake_open=true;context.service.connection="unavailable";
+  assert.equal(runPortalScenario("localQuestionnaire(route)",context),null);
+ }
+});
