@@ -54,8 +54,10 @@ export async function stageAttachment(input,deps){
  }
  try{
   // The adapter must use private storage, no upsert, no original name, no public URL.
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  const sha256=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
   await deps.writeQuarantine({key,bytes,mimeType:input.mimeType,upsert:false});
-  await deps.markUploaded({id:reservation.id});
+  await deps.markUploaded({id:reservation.id,sha256});
   return {ok:true,id:reservation.id,state:"pending_scan"};
  }catch{
   // A timeout may have written the object. Leave it inaccessible and reserved for
