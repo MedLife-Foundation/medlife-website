@@ -4,7 +4,7 @@
 const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
-const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp"]);
+const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating"]);
 const excluded=new Set(["emergency"]);
 const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
@@ -27,6 +27,10 @@ export function parseRequest(v){
  }
  if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
  if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||excluded.has(v.payload.routeId))return null;return v;}
+ if(v.action==="rating"){
+  const names=["overall","speed","clarity","respect","useful","comment"];
+  return Object.keys(v.payload).length===names.length&&names.every(k=>Object.hasOwn(v.payload,k))&&names.slice(0,5).every(k=>Number.isInteger(v.payload[k])&&v.payload[k]>=1&&v.payload[k]<=5)&&(v.payload.comment===null||(typeof v.payload.comment==="string"&&v.payload.comment.length<=1000))?v:null;
+ }
  if(v.action==="reply")return Object.keys(v.payload).length===1&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=1&&v.payload.body.trim().length<=12000?v:null;
  return Object.keys(v.payload).length===0?v:null;
 }
