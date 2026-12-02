@@ -1,3 +1,4 @@
+import {handleGuest} from "./lib/care-guest-gateway.mjs";
 const CMS_SUPABASE_URL = "https://ftvjakwogxdlxxbpfydf.supabase.co";
 const CMS_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
 const SITE_NAV_SCRIPT = '<script src="/site-nav.js?v=20261201-image-perf" defer></script>';
@@ -108,6 +109,24 @@ export async function onRequest(context) {
 
     const path = url.pathname.toLowerCase();
     const route = publicPath(path);
+    // Deliver a fresh, server-verified public readiness snapshot with the patient page.
+    // No patient data or credentials are embedded; clinical writes still use the private API.
+    if (route === "/medical-consultations-portal" && context.request.method === "GET") {
+      const headers = new Headers(response.headers);
+      headers.delete("content-length");headers.delete("etag");headers.delete("last-modified");
+      headers.set("cache-control","private, no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("pragma","no-cache");
+      let snapshot=null;
+      try {
+        const h=new Headers({"Origin":url.origin,"Content-Type":"application/json"});
+        const ip=context.request.headers.get("CF-Connecting-IP");if(ip)h.set("CF-Connecting-IP",ip);
+        const result=await handleGuest(new Request(new URL("/api/care-guest",url.origin),{method:"POST",headers:h,body:'{"action":"status","payload":{}}'}),context.env);
+        if(result.ok){const d=await result.json();if(d?.connection==="verified")snapshot=d;}
+      } catch {/* client can retry; never fabricate readiness */}
+      const html=new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+      if(!snapshot)return html;
+      return new HTMLRewriter().on("#status",{element(e){e.setAttribute("data-care-readiness",JSON.stringify(snapshot));}}).transform(html);
+    }
     const isArticlesLibrary = route === '/articles';
     const isArticlesAdmin = route === '/articles-admin';
     const isArticleReader = route === '/article-reader-v5' || route.startsWith('/articles/');
