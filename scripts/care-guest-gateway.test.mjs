@@ -73,3 +73,31 @@ test("ambiguous write stays quarantined and cannot release quota or claim clean"
 test("confirmed retry returns pending status without overwriting a file",async()=>{
  const d=stagingDeps();d.reserve=async()=>({id:syntheticAttachmentId,caseId:syntheticCaseId,state:"uploaded"});assert.deepEqual(await stageAttachment(stagingInput(),d),{ok:true,id:syntheticAttachmentId,state:"pending_scan"});assert.deepEqual(d.calls,[]);
 });
+
+import {readFileSync as readPortalSource} from "node:fs";
+import {runInNewContext as runPortalScenario} from "node:vm";
+
+test("patient questionnaire fallback preserves approved schema and security boundaries",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const validate=source.slice(source.indexOf("function validateQuestionFields("),source.indexOf("function showNotice("));
+ const loader=source.slice(source.indexOf("async function readQuestionnaire("),source.indexOf("const allowedAttachmentTypes"));
+ assert.ok(validate.includes("seen.has")&&loader.includes("async function loadRoute"));
+ const route={id:"family_medicine",version:4,label:"Family medicine"};
+ const form={routeId:route.id,version:4,schema:{fields:[{key:"complaint",label:"Complaint",required:true},{key:"duration",label:"Duration",required:false,type:"single",options:["short","long"]},{key:"detail",label:"Details",required:false,showIf:{key:"duration",equals:"long"}}]}};
+ for(const scenario of ["normal","fallback","rate","deny","bad"]){
+  const calls=[];let opened=false;
+  const context={route,AbortController,setTimeout,clearTimeout,epoch:0,
+   reset(){},activeTab(){},el(){},button(){},showRoutes(){},
+   content:{append(){},replaceChildren(){}},renderIntake(){opened=true;},
+   fetch:async(url,opts)=>{
+    calls.push(opts.method);
+    if(scenario==="fallback"&&opts.method==="GET")throw Error("network unavailable");
+    if(scenario==="rate"||scenario==="deny")return {ok:false,status:scenario==="rate"?429:403};
+    if(opts.method==="POST")assert.deepEqual(JSON.parse(opts.body),{action:"questionnaire",payload:{routeId:route.id}});
+    return {ok:true,json:async()=>scenario==="bad"?{...form,version:1}:form};
+   }};
+  await runPortalScenario(validate+loader+"\nloadRoute(route);",context);
+  assert.equal(opened,["normal","fallback"].includes(scenario),scenario);
+  assert.deepEqual(calls,scenario==="fallback"?["GET","POST"]:["GET"],scenario);
+ }
+});
