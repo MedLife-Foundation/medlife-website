@@ -24,7 +24,7 @@ export async function onRequest({request,env}){
  }
  try{
   const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/attachments",{method:"POST",headers:h,body:op==="upload"?request.body:undefined}));
-  if(!upstream.ok)return op==="status"?json({available:false}):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
+  if(!upstream.ok)return json(op==="status"?{available:false,error:"Request unavailable"}:{error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
   const result=await upstream.json();return json(result);
- }catch{return op==="status"?json({available:false}):json({error:"Unavailable"},503);}
+ }catch{return json(op==="status"?{available:false,error:"Unavailable"}:{error:"Unavailable"},503);}
 }
