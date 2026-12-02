@@ -80,3 +80,5 @@
 }
 @media(max-width:350px){.care-patient-portal .route{gap:5px;padding:7px;font-size:11px}.care-patient-portal .route-icon{width:25px;height:25px;flex-basis:25px}.care-patient-portal .route-icon svg{width:17px;height:17px}}
 @media(prefers-reduced-motion:reduce){.care-patient-portal .route{transition:none}}
+
+.care-patient-portal .choice-field{min-width:0;margin:0;border:1px solid #e2e9f1;border-radius:12px;padding:10px 12px;background:#f9fbfd}.care-patient-portal .choice-field legend{font-size:13px;font-weight:800;padding:0 6px}.care-patient-portal .choice-field .check{padding:7px 0;border-bottom:1px solid #e7edf3;font-size:14px;align-items:center}.care-patient-portal .choice-field .check:last-child{border-bottom:0}.care-patient-portal .choice-field input{width:18px;height:18px;margin:0;flex:0 0 18px;accent-color:#12203a}
