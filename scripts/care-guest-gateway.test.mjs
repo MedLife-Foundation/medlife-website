@@ -43,7 +43,7 @@ function stagingDeps(){
  const calls=[];return {calls,releaseApproved:true,scannerReady:true,
  reserve:async()=>{calls.push("reserve");return {id:syntheticAttachmentId,caseId:syntheticCaseId,state:"new"};},
  writeQuarantine:async({key,bytes,mimeType,upsert})=>{calls.push("write");assert.equal(key,syntheticCaseId+"/"+syntheticAttachmentId);assert.deepEqual(bytes,pdfBytes);assert.equal(mimeType,"application/pdf");assert.equal(upsert,false);},
- markUploaded:async()=>{calls.push("pending");},
+ markUploaded:async({id,sha256})=>{assert.equal(id,syntheticAttachmentId);const expected=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",pdfBytes)),b=>b.toString(16).padStart(2,"0")).join("");assert.equal(sha256,expected);calls.push("pending");},
  rejectReservation:async()=>{calls.push("reject");}};
 }
 test("attachment stage fails closed when scanner or release is absent",async()=>{
