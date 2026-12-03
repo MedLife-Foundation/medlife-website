@@ -26,7 +26,8 @@ function projection(v,d){
  if(v.action==="submit")return d.reference===v.reference&&STATUS.has(d.status)?{reference:d.reference,status:d.status}:null;
  if(v.action==="read"){
   if(d.reference!==v.reference||!STATUS.has(d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>["patient","provider","supervisor"].includes(m.role)&&typeof m.body==="string"&&typeof m.created_at==="string"))return null;
-  return {reference:d.reference,route:d.route,status:d.status,submitted_at:d.submitted_at,messages:d.messages.map(m=>({role:m.role,body:m.body,created_at:m.created_at})),...(typeof d.ratingAvailable==="boolean"&&typeof d.ratingSubmitted==="boolean"?{ratingAvailable:d.ratingAvailable,ratingSubmitted:d.ratingSubmitted}:{})};
+  const f=d.followup;const followup=f&&typeof f.id==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(f.id)&&typeof f.dueAt==="string"&&Number.isFinite(Date.parse(f.dueAt))&&typeof f.instruction==="string"&&f.instruction.length<=1500&&["scheduled","completed","cancelled"].includes(f.status)&&typeof f.updated==="boolean"?{id:f.id,dueAt:f.dueAt,instruction:f.instruction,status:f.status,updated:f.updated}:null;
+  return {reference:d.reference,route:d.route,status:d.status,submitted_at:d.submitted_at,...(followup?{followup}:{}),messages:d.messages.map(m=>({role:m.role,body:m.body,created_at:m.created_at})),...(typeof d.ratingAvailable==="boolean"&&typeof d.ratingSubmitted==="boolean"?{ratingAvailable:d.ratingAvailable,ratingSubmitted:d.ratingSubmitted}:{})};
  }
  return d.ok===true?{ok:true}:null;
 }
