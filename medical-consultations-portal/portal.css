@@ -112,3 +112,28 @@
 
 .care-patient-portal .notice[data-kind="success"]:not(:empty){color:#166534;background:#f0fdf4;border:1px solid #bbf7d0}
 .care-patient-portal .receipt code{font-size:clamp(14px,4.2vw,22px);font-variant-numeric:tabular-nums;letter-spacing:.025em}
+
+/* Patient tracking: response first, optional management collapsed. */
+.care-patient-portal .tracking-login,.care-patient-portal .tracking-result{display:grid;gap:12px;min-width:0}
+.care-patient-portal .tracking-result:empty{display:none}
+.care-patient-portal .tracking-result{scroll-margin-top:85px;margin-top:12px}
+.care-patient-portal .tracking-status{background:#f0f6fb;border:1px solid #d8e5f0;border-radius:14px;padding:14px}
+.care-patient-portal .tracking-status h3{font-size:18px;margin:5px 0;color:#17324c}
+.care-patient-portal .tracking-status p,.care-patient-portal .tracking-replies p{margin:7px 0;line-height:1.8;overflow-wrap:anywhere}
+.care-patient-portal .tracking-replies{border:1px solid #d9e5eb;border-radius:14px;padding:14px;background:#fff}
+.care-patient-portal .tracking-replies h3{margin:0 0 10px;font-size:17px}
+.care-patient-portal .tracking-medical-message{border-inline-start:3px solid #22836a;background:#f6faf8;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.care-patient-portal .tracking-medical-message small{display:block;margin-top:4px;direction:ltr;text-align:right;font-size:11px}
+.care-patient-portal .tracking-medical-message p{white-space:pre-wrap;font-size:14px;color:#192c41}
+.care-patient-portal .tracking-fold{border:1px solid #dce5ee;border-radius:12px;background:#fff;padding:11px 13px;min-width:0}
+.care-patient-portal .tracking-fold summary,.care-patient-portal .tracking-legacy summary,.care-patient-portal .tracking-file-note summary{cursor:pointer;font-weight:700;line-height:1.7;color:#34516e}
+.care-patient-portal .tracking-fold[open]>summary{margin-bottom:12px}
+.care-patient-portal .tracking-files{display:grid;gap:9px}
+.care-patient-portal .tracking-files .attachment-picker{background:#f8fafc;border:1px solid #e1e8ef;gap:8px;padding:12px}
+.care-patient-portal .tracking-files p{margin:0;line-height:1.7}
+.care-patient-portal .tracking-files .attachment-row{padding:7px 0;font-size:13px}
+.care-patient-portal .tracking-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.care-patient-portal .tracking-actions button,.care-patient-portal .tracking-login>button{min-height:44px}
+.care-patient-portal .tracking-options>button{display:block;width:100%;margin-top:8px}
+.care-patient-portal .tracking-result>.waiting-note{margin:0}
+@media(max-width:650px){.care-patient-portal .tracking-result{gap:10px}.care-patient-portal .tracking-status,.care-patient-portal .tracking-replies{padding:12px}.care-patient-portal .tracking-options>button{white-space:normal}}

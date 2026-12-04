@@ -179,3 +179,27 @@ test("patient API calls preserve same-origin clearance without forwarding cookie
  const r=await handleGuest(req,{CARE_GUEST_API:{fetch:async upstream=>{called=true;assert.equal(upstream.headers.get("cookie"),null);return Response.json({...closed,connection:"verified"});}}});
  assert.equal(r.status,200);assert.equal(called,true);
 });
+
+test("tracking shows plain-language case status without claiming a completed specialist reply",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const code=source.slice(source.indexOf("function patientStatus("),source.indexOf("function showTracking("));
+ const patientStatus=runPortalScenario(code+"\npatientStatus", {});
+ assert.equal(patientStatus("queued",false).title,"تم استلام طلبك");
+ assert.match(patientStatus("queued",true).description,/قيد المتابعة/);
+ assert.match(patientStatus("queued",true).description,/لا يوجد موعد مضمون/);
+ assert.equal(patientStatus("answered",true).title,"تم الرد على استشارتك");
+ assert.match(patientStatus("needs_info",true).description,/المعلومات المطلوبة/);
+});
+test("tracking prioritizes team messages and keeps optional controls and file safety information accessible",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
+ assert.ok(tracking.indexOf("details.append(replies)")<tracking.indexOf("mountTrackingAttachments(files"));
+ assert.match(tracking,/el\("details",undefined,"tracking-fold tracking-options"\)/);
+ assert.match(tracking,/mountComplaint\(options/);
+ assert.match(tracking,/action\("withdraw_whatsapp"\)/);
+ assert.match(tracking,/latest\.body/);
+ const attachments=source.slice(source.indexOf("function mountTrackingAttachments("),source.indexOf("function renderPrivacyNotice("));
+ assert.match(attachments,/unscanned:"تم الاستلام"/);
+ assert.match(attachments,/بعض الملفات لم تخضع لفحص مضاد الفيروسات بعد/);
+ assert.match(attachments,/attachmentPicker\(true\)/);
+});
