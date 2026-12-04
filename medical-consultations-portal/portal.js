@@ -503,19 +503,17 @@ function patientStatus(status,hasTeamMessage){
 }
 function showTracking(initial){
  if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");
- const shortNumber=field("رقم المتابعة المختصر (اختياري)","text",18),recovery=field("المفتاح الكامل الخاص بك","password",40),reference=field("الرقم المرجعي القديم","text",36),secret=field("الرمز السري القديم","password",64),legacy=el("details",undefined,"tracking-legacy");
- const backup=el("details",undefined,"tracking-legacy");backup.append(el("summary","إدخال المفتاح الكامل يدوياً"),recovery.wrap);legacy.append(el("summary","استخدام بيانات متابعة قديمة"),reference.wrap,secret.wrap);shortNumber.input.dir="ltr";shortNumber.input.placeholder="ML-0000-0000";if(initial?.reference)shortNumber.input.value=shortTrackingCode(initial.reference);
- recovery.input.dir=reference.input.dir=secret.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";
- if(initial&&!initial.recoveryCode){legacy.open=true;reference.input.value=initial.reference??"";secret.input.value=initial.token??"";}
+ const recovery=field("رمز المتابعة الكامل","password",40);recovery.input.placeholder="الصق رمز المتابعة الكامل هنا";
+ recovery.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";
  const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="";
  const fileInput=el("input"),fileNote=el("p",undefined,"muted");fileInput.type="file";fileInput.accept=".txt,text/plain";fileInput.hidden=true;fileNote.setAttribute("role","status");
- const restore=button("فتح بطاقة المتابعة المحفوظة",()=>{if(!busy)fileInput.click();},"secondary");
- fileInput.addEventListener("change",async()=>{const file=fileInput.files?.[0];fileInput.value="";if(!file||busy)return;try{if(file.size<1||file.size>1024)throw Error("Invalid size");const code=readRecoveryFile(await file.text());const credentials=await recoveryCredentials(code);const short=shortTrackingCode(credentials.reference);if(busy||!login.isConnected||login.hidden)return;if(shortNumber.input.value.trim()&&normalizeShortTrackingCode(shortNumber.input.value)!==short)throw Error("Different card");shortNumber.input.value=short;recovery.input.value=code;reference.input.value=secret.input.value="";fileNote.textContent="تم التحقق من البطاقة. اضغط عرض الاستشارة."; }catch{if(login.isConnected)fileNote.textContent="تعذر قراءة البطاقة أو لا تطابق الرقم المدخل. اختر البطاقة الصحيحة.";}});
- function hide(){if(busy)return;selected=null;lastActionNotice="";shortNumber.input.value=recovery.input.value=reference.input.value=secret.input.value="";fileNote.textContent="";backup.open=false;details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
+ const restore=button("فتح بطاقة المتابعة المحفوظة",()=>{if(!busy)fileInput.click();},"primary");
+ fileInput.addEventListener("change",async()=>{const file=fileInput.files?.[0];fileInput.value="";if(!file||busy)return;restore.disabled=true;try{if(file.size<1||file.size>1024)throw Error("Invalid size");const code=readRecoveryFile(await file.text());if(busy||!login.isConnected||login.hidden)return;recovery.input.value=code;fileNote.textContent="تمت قراءة البطاقة، جارٍ فتح الاستشارة...";open.click();}catch{if(login.isConnected)fileNote.textContent="تعذر قراءة البطاقة. اختر ملف المتابعة المحفوظ من MedLife Care.";}finally{restore.disabled=false;}});
+ recovery.input.addEventListener("input",()=>{fileNote.textContent="";});
+ function hide(){if(busy)return;selected=null;lastActionNotice="";recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
  const open=button("عرض الاستشارة",async()=>{
-  if(busy)return;if(!recovery.input.value.trim()&&!reference.input.value.trim()&&!secret.input.value.trim()){fileNote.textContent="رقم المتابعة المختصر وحده لا يفتح الاستشارة. افتح بطاقة المتابعة المحفوظة أو أدخل المفتاح الكامل.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
-  try{let c;if(recovery.input.value.trim()){c=await recoveryCredentials(recovery.input.value);}else{c={reference:reference.input.value.trim().toLowerCase(),token:secret.input.value.trim().toLowerCase()};if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(c.reference)||!/^[0-9a-f]{64}$/.test(c.token))throw Error("Invalid credentials");}
-   if(shortNumber.input.value.trim()&&normalizeShortTrackingCode(shortNumber.input.value)!==shortTrackingCode(c.reference))throw Error("Different card");
+  if(busy)return;if(!recovery.input.value.trim()){fileNote.textContent="افتح بطاقة المتابعة أو الصق رمز المتابعة الكامل.";return;}if(recovery.input.value.trim()&&/^(?:ML)?[\s-]*[0-9٠-٩۰-۹]{4}[\s-]*[0-9٠-٩۰-۹]{4}$/i.test(recovery.input.value.trim())){fileNote.textContent="هذا رقم مختصر للتعريف بالاستشارة. لفتحها استخدم البطاقة المحفوظة أو رمز المتابعة الكامل.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
+  try{const c=await recoveryCredentials(recovery.input.value);
    const d=await api("read",{},c);
    if(d.reference!==c.reference||!Object.hasOwn(labels,d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
    selected=c;const stillCurrent=()=>selected===c&&details.isConnected;
@@ -551,7 +549,7 @@ function showTracking(initial){
  });
  async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
  async function openTrackingRefresh(){open.click();}
- login.append(el("p","افتح بطاقة المتابعة المحفوظة على جهازك. يمكنك كتابة الرقم المختصر للتأكد من مطابقة البطاقة.","muted"),shortNumber.wrap,fileInput,restore,fileNote,backup,legacy,open);
+ login.append(el("p","افتح بطاقة المتابعة المحفوظة على جهازك، أو الصق رمز المتابعة الكامل.","muted"),fileInput,restore,el("p","أو أدخل الرمز يدوياً","tracking-or"),recovery.wrap,open,fileNote);
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
 newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
