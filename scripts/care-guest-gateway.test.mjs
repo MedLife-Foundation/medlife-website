@@ -135,7 +135,7 @@ function recoveryScenario(api=async()=>{throw Error("Unexpected request");}){
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const block=source.slice(source.indexOf("const recoveryAlphabet="),source.indexOf("function addCopyRecovery("));
  assert.ok(block.includes("async function recoveryCredentials")&&block.includes("async function submitWithConfirmation"));
- return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
+ return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice,shortTrackingCode,normalizeShortTrackingCode,recoveryFileText,readRecoveryFile,matchesSavedRecovery});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
 }
 test("compact recovery uses real Web Crypto, accepts formatting, and preserves legacy wire contract",async()=>{
  const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
@@ -202,4 +202,27 @@ test("tracking prioritizes team messages and keeps optional controls and file sa
  assert.match(attachments,/unscanned:"تم الاستلام"/);
  assert.match(attachments,/بعض الملفات لم تخضع لفحص مضاد الفيروسات بعد/);
  assert.match(attachments,/attachmentPicker\(true\)/);
+});
+
+test("friendly tracking number is a label, never a substitute for a private key",async()=>{
+ const h=recoveryScenario(),code=h.newRecoveryCode(),credentials=await h.recoveryCredentials(code),short=h.shortTrackingCode(credentials.reference);
+ assert.match(short,/^ML-\d{4}-\d{4}$/);
+ assert.equal(h.shortTrackingCode(credentials.reference),short);
+ assert.equal(h.normalizeShortTrackingCode("ml 4829 7153"),"ML-4829-7153");
+ assert.equal(h.normalizeShortTrackingCode("٤٨٢٩٧١٥٣"),"ML-4829-7153");
+ await assert.rejects(h.recoveryCredentials(short));
+ const file=h.recoveryFileText(code);
+ assert.ok(h.matchesSavedRecovery(file,code));
+ assert.equal(h.readRecoveryFile(file),h.formatRecoveryCode(code));
+ assert.equal(h.matchesSavedRecovery(h.recoveryFileText("ABCDEFGHJKMNPQRSTVWXYZ0123"),code),false);
+ assert.throws(()=>h.matchesSavedRecovery("not a card",code));
+});
+test("save verification requires matching file contents and avoids browser persistence",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const receipt=source.slice(source.indexOf("function addCopyRecovery("),source.indexOf("let checkingService="));
+ assert.match(receipt,/matchesSavedRecovery\(await file.text\(\),code\)/);
+ assert.match(receipt,/verified.dataset.kind="success"/);
+ assert.doesNotMatch(receipt,/localStorage|sessionStorage/);
+ const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
+ assert.match(tracking,/normalizeShortTrackingCode\(shortNumber.input.value\)!==shortTrackingCode\(c.reference\)/);
 });
