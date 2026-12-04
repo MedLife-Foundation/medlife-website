@@ -224,5 +224,10 @@ test("save verification requires matching file contents and avoids browser persi
  assert.match(receipt,/verified.dataset.kind="success"/);
  assert.doesNotMatch(receipt,/localStorage|sessionStorage/);
  const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
- assert.match(tracking,/normalizeShortTrackingCode\(shortNumber.input.value\)!==shortTrackingCode\(c.reference\)/);
+ assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy/);
+ assert.match(tracking,/recovery\.input\.value=code;/);
+ assert.match(tracking,/جارٍ فتح الاستشارة\.\.\.";open\.click\(\)/);
+ assert.match(tracking,/const c=await recoveryCredentials\(recovery\.input\.value\)/);
+ assert.match(tracking,/هذا رقم مختصر للتعريف بالاستشارة/);
+ assert.equal((tracking.match(/=field\("رمز المتابعة الكامل"/g)||[]).length,1);
 });
