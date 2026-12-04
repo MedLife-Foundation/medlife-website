@@ -111,10 +111,31 @@ function submissionNotice(error){
  if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب. احتفظ برمز المتابعة وتحقق من الحالة قبل إعادة المحاولة.";
  return "لم نتمكن من تأكيد التسجيل. احتفظ برمز المتابعة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
 }
+function recoveryFileText(code){
+ const normalized=normalizeRecoveryCode(code);
+ if(![16,26].includes(normalized.length)||Array.from(normalized).some(ch=>!recoveryAlphabet.includes(ch)))throw Error("Invalid recovery code");
+ return "MedLife Care — private tracking code\n"+formatRecoveryCode(normalized)+"\n";
+}
+function readRecoveryFile(text){
+ const lines=text.trim().split(/\r?\n/);
+ if(lines.length!==2||lines[0]!=="MedLife Care — private tracking code")throw Error("Invalid tracking file");
+ const normalized=normalizeRecoveryCode(lines[1]);
+ if(![16,26].includes(normalized.length)||Array.from(normalized).some(ch=>!recoveryAlphabet.includes(ch)))throw Error("Invalid recovery code");
+ return formatRecoveryCode(normalized);
+}
 function addCopyRecovery(container,code){
  const formatted=formatRecoveryCode(code),display=el("code",formatted);
  display.dir="ltr";const copy=button("نسخ رمز المتابعة",async()=>{try{await navigator.clipboard.writeText(formatted);copy.textContent="تم النسخ";}catch{const range=document.createRange();range.selectNodeContents(display);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent="انسخ الرمز المحدد";}},"secondary");
- container.append(display,copy);
+ const saveNote=el("p","احفظ الرمز على جهازك الخاص فقط؛ أي شخص لديه الرمز يمكنه فتح الاستشارة.","muted");saveNote.setAttribute("role","status");
+ const save=button("حفظ رمز المتابعة على جهازي",()=>{
+  try{
+   const blob=new Blob([recoveryFileText(code)],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="MedLife-Care-Tracking.txt";document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   saveNote.textContent="افتح تطبيق الملفات أو التنزيلات للتأكد من حفظ الملف. احتفظ به في مكان خاص.";
+  }catch{saveNote.textContent="تعذر إنشاء ملف الحفظ. يمكنك نسخ الرمز والاحتفاظ به في مكان خاص.";}
+ },"secondary");
+ container.append(display,copy,save,saveNote);
 }
 let checkingService=false;
 let initialReadiness=null;
@@ -461,8 +482,11 @@ function showTracking(initial){
  legacy.append(el("summary","استخدام بيانات متابعة قديمة"),reference.wrap,secret.wrap);
  recovery.input.dir=reference.input.dir=secret.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";
  if(initial&&!initial.recoveryCode){legacy.open=true;reference.input.value=initial.reference??"";secret.input.value=initial.token??"";}
- const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null;
- function hide(){if(busy)return;selected=null;recovery.input.value=reference.input.value=secret.input.value="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
+ const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="";
+ const fileInput=el("input"),fileNote=el("p",undefined,"muted");fileInput.type="file";fileInput.accept=".txt,text/plain";fileInput.hidden=true;fileNote.setAttribute("role","status");
+ const restore=button("فتح ملف رمز المتابعة المحفوظ",()=>{if(!busy)fileInput.click();},"secondary");
+ fileInput.addEventListener("change",async()=>{const file=fileInput.files?.[0];fileInput.value="";if(!file||busy)return;try{if(file.size<1||file.size>1024)throw Error("Invalid size");const code=readRecoveryFile(await file.text());if(busy||!login.isConnected||login.hidden)return;recovery.input.value=code;fileNote.textContent="تم إدخال الرمز. اضغط عرض الاستشارة."; }catch{if(login.isConnected)fileNote.textContent="لم يُقرأ ملف الرمز. اختر الملف الذي حفظته من MedLife Care.";}});
+ function hide(){if(busy)return;selected=null;lastActionNotice="";recovery.input.value=reference.input.value=secret.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
  const open=button("عرض الاستشارة",async()=>{
   if(busy)return;busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
   try{let c;if(recovery.input.value.trim()){c=await recoveryCredentials(recovery.input.value);}else{c={reference:reference.input.value.trim().toLowerCase(),token:secret.input.value.trim().toLowerCase()};if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(c.reference)||!/^[0-9a-f]{64}$/.test(c.token))throw Error("Invalid credentials");}
@@ -471,13 +495,22 @@ function showTracking(initial){
    selected=c;const stillCurrent=()=>selected===c&&details.isConnected;
    const medical=d.messages.filter(m=>m.role!=="patient"),hasMedical=medical.length>0,ps=patientStatus(d.status,hasMedical);
    const head=el("section",undefined,"tracking-status");head.append(el("span","حالة الاستشارة","muted"),el("h3",ps.title));if(ps.description)head.append(el("p",ps.description));
-   details.append(head);
+   details.append(head);if(lastActionNotice){const success=el("p",lastActionNotice,"tracking-reply-success");success.setAttribute("role","status");details.append(success);lastActionNotice="";}
    const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","رسائل الفريق الطبي"));
    if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
    else{const latest=medical[medical.length-1],box=el("div",undefined,"tracking-medical-message");box.append(el("strong","رسالة من الفريق الطبي"));if(Number.isFinite(Date.parse(latest.created_at)))box.append(el("small",new Date(latest.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));box.append(el("p",latest.body));replies.append(box);}
-   if(d.messages.length>(hasMedical?1:0)){const history=el("details",undefined,"tracking-fold");history.append(el("summary","سجل الرسائل"));for(const m of d.messages){if(hasMedical&&m===medical[medical.length-1])continue;const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));history.append(box);}replies.append(history);}
+   if(d.messages.length>(hasMedical?1:0)){const history=el("details",undefined,"tracking-fold");history.append(el("summary","سجل الرسائل"));history.open=d.status==="needs_info";for(const m of d.messages){if(hasMedical&&m===medical[medical.length-1])continue;const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));history.append(box);}replies.append(history);}
    details.append(replies);
-   if(d.status==="needs_info"){const reply=field("المعلومات الإضافية","textarea",12000);details.append(reply.wrap,button("إرسال الرد",()=>action("reply",{body:reply.input.value.trim()})));}
+   if(d.status==="needs_info"){
+    const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("توضيحك للطبيب","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
+    reply.input.rows=4;reply.input.placeholder="اكتب الإجابة عن سؤال الطبيب هنا...";
+    const send=button("إرسال التوضيح للطبيب",async()=>{if(busy||!stillCurrent())return;const body=reply.input.value.trim();if(!body){note.textContent="يرجى كتابة التوضيح قبل الإرسال.";reply.input.focus();return;}
+     send.disabled=true;reply.input.disabled=true;send.textContent="جارٍ إرسال التوضيح...";
+     const saved=await action("reply",{body},note);
+     if(!saved&&stillCurrent()){reply.input.disabled=false;send.disabled=false;send.textContent="إرسال التوضيح للطبيب";}
+    });
+    replyBox.append(el("h3","الطبيب بحاجة إلى توضيح منك"),el("p","أجب عن السؤال أعلاه. سيُضاف ردك إلى نفس الاستشارة.","muted"),reply.wrap,send,note);details.append(replyBox);
+   }
    mountFollowup(details,d.followup,c,stillCurrent);
    if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&["answered","closed"].includes(d.status)){mountPatientFeedback(details,c,stillCurrent);}
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
@@ -490,9 +523,9 @@ function showTracking(initial){
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
   }catch{selected=null;login.hidden=false;showNotice("تعذر فتح الاستشارة. تحقق من رمز المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
  });
- async function action(a,p={}){if(busy||!selected)return;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;}catch{showNotice("لم يتم تأكيد الإجراء. حدّث الطلب قبل المحاولة.");}finally{busy=false;}if(saved){await openTrackingRefresh();}}
+ async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
  async function openTrackingRefresh(){open.click();}
- login.append(el("p","أدخل رمز المتابعة الذي حفظته بعد تقديم الطلب.","muted"),recovery.wrap,legacy,open);
+ login.append(el("p","أدخل رمز المتابعة أو افتح ملف الرمز الذي حفظته بعد تقديم الطلب.","muted"),recovery.wrap,fileInput,restore,fileNote,legacy,open);
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
 newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
