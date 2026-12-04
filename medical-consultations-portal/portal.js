@@ -72,9 +72,49 @@ function medicalIcon(id){const ns="http://www.w3.org/2000/svg",svg=document.crea
 function normalizeSearch(value){return value.normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[\u064b-\u065f\u0640]/g,"").trim().toLowerCase();}
 async function api(action,payload={},credentials){
  const request={action,payload,...(credentials||{})};
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==="status"?15000:10000);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==="submit"?30000:action==="status"?15000:15000);
  try{const res=await fetch("/api/care-guest",action==="status"?{method:"GET",credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",signal:controller.signal}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
- if(!res.ok){const error=Error("Unavailable");error.httpStatus=res.status;throw error;}return await res.json();}finally{clearTimeout(timeout);}
+ if(!res.ok){const error=Error("Unavailable");error.httpStatus=res.status;error.challenge=res.headers.get("cf-mitigated")==="challenge";throw error;}if(!/application\/json/i.test(res.headers.get("Content-Type")||"")){const error=Error("Unexpected response");error.challenge=res.headers.get("cf-mitigated")==="challenge";throw error;}return await res.json();}finally{clearTimeout(timeout);}
+}
+// A single random recovery code carries 130 bits of entropy. Domain-separated hashes
+// derive the existing UUID and 256-bit wire token. No database/API format changes.
+// Legacy UUID + token credentials remain valid. Never use name, birth date or phone as secrets.
+const recoveryAlphabet="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function newRecoveryCode(){return Array.from(crypto.getRandomValues(new Uint8Array(26)),n=>recoveryAlphabet[n&31]).join("");}
+function normalizeRecoveryCode(value){return value.toUpperCase().replace(/[\s-]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");}
+function formatRecoveryCode(value){return value.match(/.{1,5}/g).join("-");}
+async function recoveryCredentials(value){
+ const code=normalizeRecoveryCode(value);
+ if(code.length!==26||Array.from(code).some(ch=>!recoveryAlphabet.includes(ch)))throw Error("Invalid recovery code");
+ const hash=async label=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("MedLife Care recovery v1:"+label+":"+code)));
+ const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+ const bytes=(await hash("reference")).slice(0,16);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ const h=hex(bytes);
+ return {reference:h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20),token:hex(await hash("token"))};
+}
+function confirmedCase(result,credentials){return result?.reference===credentials.reference&&Object.hasOwn(labels,result.status);}
+async function submitWithConfirmation(payload,credentials){
+ let last;
+ for(let attempt=0;attempt<2;attempt++){
+  try{const result=await api("submit",payload,credentials);if(confirmedCase(result,credentials))return result;throw Error("Unconfirmed");}
+  catch(error){last=error;if(error?.challenge||[400,401,403,409,429].includes(error?.httpStatus))break;}
+  // Resolve a lost response before repeating the exact same idempotent request.
+  try{const read=await api("read",{},credentials);if(confirmedCase(read,credentials))return read;}catch{}
+  if(attempt===0)await new Promise(resolve=>setTimeout(resolve,1000));
+ }
+ throw last||Error("Unconfirmed");
+}
+function submissionNotice(error){
+ if(error?.challenge)return "تعذر الاتصال بسبب فحص الحماية. احتفظ برمز المتابعة وحاول مجدداً دون تغيير البيانات.";
+ if(error?.httpStatus===429)return "محاولات كثيرة مؤقتاً. احتفظ برمز المتابعة وأعد المحاولة بعد دقيقة بنفس البيانات.";
+ if(error?.httpStatus===409)return "تعذر تأكيد الطلب بسبب تعارض البيانات. تحقق من المتابعة قبل إعادة المحاولة.";
+ if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب. احتفظ برمز المتابعة وتحقق من الحالة قبل إعادة المحاولة.";
+ return "لم نتمكن من تأكيد التسجيل. احتفظ برمز المتابعة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
+}
+function addCopyRecovery(container,code){
+ const formatted=formatRecoveryCode(code),display=el("code",formatted);
+ display.dir="ltr";const copy=button("نسخ رمز المتابعة",async()=>{try{await navigator.clipboard.writeText(formatted);copy.textContent="تم النسخ";}catch{const range=document.createRange();range.selectNodeContents(display);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent="انسخ الرمز المحدد";}},"secondary");
+ container.append(display,copy);
 }
 let checkingService=false;
 let initialReadiness=null;
@@ -272,7 +312,7 @@ function attachmentPicker(){
  function paint(){selection.textContent=chosen.length?"تم اختيار "+chosen.length+" من 5 صور — ستُرفع عند تسجيل الاستشارة.":"لم تُختر صور بعد (اختياري).";list.replaceChildren();for(const item of chosen){const row=el("div",undefined,"attachment-row");row.append(el("span",item.file.name+" · "+(item.file.size/1048576).toFixed(2)+" MB — محدد ولم يُرفع بعد"),button("إزالة",()=>{if(busy)return;chosen=chosen.filter(x=>x!==item);paint();},"secondary"));list.append(row);}hint.textContent="اختياري. حتى 5 صور JPG أو PNG أو WEBP، 10 MB لكل ملف. تبقى على جهازك حتى تسجيل الاستشارة؛ صوّر التقرير إذا كان PDF.";}
  const retry=button("إعادة التحقق من الاتصال",()=>void init(),"secondary");retry.hidden=true;wrap.append(title,hint,input,pick,selection,list,connection,retry);paint();
  let checking=false;
- async function init(){if(checking)return;checking=true;retry.hidden=true;connection.textContent="جارٍ التحقق من اتصال المرفقات في الخلفية...";try{const result=await checkAttachmentReadiness();connection.textContent=result.available?"خدمة الرفع متاحة. لا تُرفع الصور إلا بعد تسجيل الاستشارة.":"خدمة الرفع غير متاحة حالياً. يمكنك الاحتفاظ باختيارك أو إرسال الاستشارة دون صور وإضافتها لاحقاً.";retry.hidden=result.available;}catch(error){connection.textContent=error?.httpStatus===429?"تم بلوغ حد التحقق مؤقتاً. يمكنك اختيار الصور الآن؛ أعد التحقق بعد دقيقة.":"لم يتأكد الاتصال بعد. يمكنك اختيار الصور الآن؛ سيتم التحقق من الرفع بعد تسجيل الاستشارة.";retry.hidden=false;}finally{checking=false;}}
+ async function init(){if(checking)return;checking=true;retry.hidden=true;connection.textContent="جارٍ التحقق من اتصال المرفقات في الخلفية...";try{const result=await checkAttachmentReadiness();connection.textContent=result.available?"خدمة الرفع متاحة. لا تُرفع الصور إلا بعد تسجيل الاستشارة.":"خدمة الرفع غير متاحة حالياً. يمكنك الاحتفاظ باختيارك أو إرسال الاستشارة دون صور وإضافتها لاحقاً.";retry.hidden=result.available;}catch(error){connection.textContent=error?.httpStatus===429?"يمكنك اختيار الصور الآن؛ سيتحقق النظام من الرفع عند تسجيل الطلب.":"يمكنك اختيار الصور الآن؛ سيتحقق النظام من الرفع عند تسجيل الطلب.";retry.hidden=true;}finally{checking=false;}}
  void init();
  return {wrap,items:()=>chosen.slice(),clear:()=>{chosen=[];input.value="";paint();}};
 }
@@ -359,12 +399,15 @@ function renderIntake(route,q){
  invalid(!urgent.input.checked,urgent.wrap,"يرجى تأكيد فهم حدود الاستشارة الإلكترونية.");
  if(errors.length){displayValidation(errors);return;}clearValidation();
  const snapshot=JSON.stringify(payload);if(pending&&pending.snapshot!==snapshot){showNotice("لا تغيّر البيانات أثناء إعادة محاولة غير مؤكدة.");return;}
- if(!pending){const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");pending={reference:crypto.randomUUID(),token,snapshot};}
- const credentials={reference:pending.reference,token:pending.token};
- receipt.hidden=false;receipt.replaceChildren(el("strong","احفظ بيانات المتابعة الآن، حتى لو انقطع الاتصال."),el("span","الرقم المرجعي"),el("code",credentials.reference),el("span","الرمز السري"),el("code",credentials.token),el("p","لا تشارك الرمز. لا نحفظه في المتصفح أو نضعه في رابط الصفحة."));
- busy=true;submit.disabled=true;newBtn.disabled=trackBtn.disabled=true;showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await api("submit",payload,credentials);if(r.reference!==credentials.reference||!labels[r.status])throw Error("Unconfirmed");const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status]);receipt.prepend(el("strong","تم تسجيل استشارتك"));if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking(credentials),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أدناه.");}}
- catch{showNotice("لم يتم تأكيد الإرسال. احتفظ بالرمز والرقم وأعد المحاولة بنفس البيانات، أو تحقق من المتابعة.");}
+ busy=true;submit.disabled=true;newBtn.disabled=trackBtn.disabled=true;
+ try{if(!pending){const recoveryCode=newRecoveryCode();pending={...await recoveryCredentials(recoveryCode),recoveryCode,snapshot};}}catch{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;showNotice("تعذر إنشاء رمز المتابعة الآمن. أعد المحاولة.");return;}
+ const credentials={reference:pending.reference,token:pending.token},recoveryCode=pending.recoveryCode;
+ receipt.hidden=false;receipt.replaceChildren(el("strong","احفظ رمز المتابعة الخاص بك"),el("p","هذا الرمز خاص بك. لا يعني ظهوره أن الاستشارة سُجلت بعد."));
+ addCopyRecovery(receipt,recoveryCode);
+ receipt.append(el("p","لا تشارك الرمز. لا نحفظه في المتصفح أو نضعه في رابط الصفحة."));
+ showNotice("جارٍ إرسال الاستشارة...");
+ try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status]);receipt.prepend(el("strong","تم تسجيل استشارتك"));if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أدناه.");}}
+ catch(error){showNotice(submissionNotice(error));}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
  content.append(fields,policyHeading,policy,consent.wrap,urgent.wrap,validationSummary,submit,receipt);
@@ -408,9 +451,9 @@ function mountComplaint(details,status,credentials,stillCurrent){
  const send=button("إرسال الشكوى",async()=>{if(busy||!stillCurrent())return;const msg=body.input.value.trim();if(!select.value||msg.length<10||msg.length>2000){note.textContent="اختر النوع واكتب وصفاً واضحاً (10 أحرف على الأقل).";return;}if(!confirm("إرسال الشكوى إلى الإشراف الطبي المخوّل؟"))return;busy=true;send.disabled=true;try{const r=await api("complaint",{category:select.value,body:msg},credentials);if(r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent()){fold.remove();section.append(el("p","تم استلام شكواك. يمكنك متابعة حالتها هنا."));}}catch{if(stillCurrent())note.textContent="لم يتأكد الإرسال. حدّث تفاصيل الاستشارة للتحقق قبل إعادة المحاولة.";}finally{busy=false;send.disabled=false;}});
  fold.append(select,body.wrap,send,note);section.append(fold);details.append(section);
 }
-function showTracking(initial){if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");const reference=field("الرقم المرجعي","text",36),secret=field("رمز المتابعة السري","password",64);reference.input.dir=secret.input.dir="ltr";reference.input.value=initial?.reference??"";secret.input.value=initial?.token??"";const details=el("div");let selected=null;
- const open=button("عرض الاستشارة",async()=>{if(busy)return;const c={reference:reference.input.value.trim().toLowerCase(),token:secret.input.value.trim().toLowerCase()};if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(c.reference)||!/^[0-9a-f]{64}$/.test(c.token)){showNotice("تحقق من الرقم المرجعي والرمز السري.");return;}busy=true;open.disabled=true;details.replaceChildren();showNotice("جارٍ التحقق...");try{const d=await api("read",{},c);if(d.reference!==c.reference||!labels[d.status]||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");selected=c;details.append(el("h3",labels[d.status]));mountTrackingAttachments(details,c,d.status,()=>selected===c&&details.isConnected);if(!d.messages.length)details.append(el("p","لا توجد رسائل بعد."));for(const m of d.messages){const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));details.append(box);}mountFollowup(details,d.followup,c,()=>selected===c&&details.isConnected);mountComplaint(details,d.complaintStatus,c,()=>selected===c&&details.isConnected);if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&["answered","closed"].includes(d.status)){mountPatientFeedback(details,c,()=>selected===c&&details.isConnected);}if(d.status==="needs_info"){const reply=field("المعلومات الإضافية","textarea",12000);details.append(reply.wrap,button("إرسال الرد",()=>action("reply",{body:reply.input.value.trim()})));}if(["queued","assigned","in_review","needs_info"].includes(d.status))details.append(button("إلغاء الطلب",()=>{if(confirm("هل تريد إلغاء الاستشارة؟"))action("cancel");},"secondary"));details.append(button("سحب موافقة واتساب",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));showNotice("");}catch{selected=null;showNotice("تعذر فتح الاستشارة. تحقق من الرقم والرمز أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}});
+function showTracking(initial){if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");const recovery=field("رمز المتابعة الخاص بك","password",40),reference=field("الرقم المرجعي القديم","text",36),secret=field("الرمز السري القديم","password",64),legacy=el("details");legacy.append(el("summary","لدي رقم مرجعي ورمز سري من النسخة السابقة"),reference.wrap,secret.wrap);recovery.input.dir=reference.input.dir=secret.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";if(initial&&!initial.recoveryCode){legacy.open=true;reference.input.value=initial.reference??"";secret.input.value=initial.token??"";}const details=el("div");let selected=null;
+ const open=button("عرض الاستشارة",async()=>{if(busy)return;busy=true;open.disabled=true;details.replaceChildren();showNotice("جارٍ التحقق...");try{let c;if(recovery.input.value.trim()){c=await recoveryCredentials(recovery.input.value);}else{c={reference:reference.input.value.trim().toLowerCase(),token:secret.input.value.trim().toLowerCase()};if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(c.reference)||!/^[0-9a-f]{64}$/.test(c.token))throw Error("Invalid credentials");}const d=await api("read",{},c);if(d.reference!==c.reference||!labels[d.status]||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");selected=c;details.append(el("h3",labels[d.status]));mountTrackingAttachments(details,c,d.status,()=>selected===c&&details.isConnected);if(!d.messages.length)details.append(el("p","لا توجد رسائل بعد."));for(const m of d.messages){const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));details.append(box);}mountFollowup(details,d.followup,c,()=>selected===c&&details.isConnected);mountComplaint(details,d.complaintStatus,c,()=>selected===c&&details.isConnected);if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&["answered","closed"].includes(d.status)){mountPatientFeedback(details,c,()=>selected===c&&details.isConnected);}if(d.status==="needs_info"){const reply=field("المعلومات الإضافية","textarea",12000);details.append(reply.wrap,button("إرسال الرد",()=>action("reply",{body:reply.input.value.trim()})));}if(["queued","assigned","in_review","needs_info"].includes(d.status))details.append(button("إلغاء الطلب",()=>{if(confirm("هل تريد إلغاء الاستشارة؟"))action("cancel");},"secondary"));details.append(button("سحب موافقة واتساب",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));showNotice("");}catch{selected=null;showNotice("تعذر فتح الاستشارة. تحقق من رمز المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}});
  async function action(a,p={}){if(busy||!selected)return;busy=true;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");showNotice("تم تسجيل الإجراء. حدّث تفاصيل الطلب.");details.replaceChildren();}catch{showNotice("لم يتم تأكيد الإجراء. حدّث الطلب قبل المحاولة.");}finally{busy=false;}}
- content.append(el("h2","متابعة الاستشارة"),reference.wrap,secret.wrap,open,details,button("إخفاء البيانات",()=>{if(busy)return;selected=null;reference.input.value=secret.input.value="";details.replaceChildren();showNotice("");},"secondary"));
+ content.append(el("h2","متابعة الاستشارة"),el("p","أدخل رمز المتابعة الذي حفظته بعد تقديم الطلب.","muted"),recovery.wrap,legacy,open,details,button("إخفاء البيانات",()=>{if(busy)return;selected=null;recovery.input.value=reference.input.value=secret.input.value="";details.replaceChildren();showNotice("");},"secondary"));
 }
 newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
