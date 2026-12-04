@@ -135,12 +135,12 @@ function recoveryScenario(api=async()=>{throw Error("Unexpected request");}){
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const block=source.slice(source.indexOf("const recoveryAlphabet="),source.indexOf("function addCopyRecovery("));
  assert.ok(block.includes("async function recoveryCredentials")&&block.includes("async function submitWithConfirmation"));
- return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice,shortTrackingCode,normalizeShortTrackingCode,recoveryFileText,readRecoveryFile,matchesSavedRecovery});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
+ return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
 }
 test("compact recovery uses real Web Crypto, accepts formatting, and preserves legacy wire contract",async()=>{
  const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
- assert.match(code,/^[0-9A-HJKMNP-TV-Z]{16}$/);
- assert.match(h.formatRecoveryCode(code),/^(?:[0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
+ assert.match(code,/^[0-9]{20}$/);
+ assert.match(h.formatRecoveryCode(code),/^(?:[0-9]{4}-){4}[0-9]{4}$/);
  const oldCode='ABCDEFGHJKMNPQRSTVWXYZ0123';assert.equal(oldCode.length,26);
  const old=await h.recoveryCredentials(oldCode);assert.equal(old.token,(await h.recoveryCredentials(h.formatRecoveryCode(oldCode))).token);
  assert.match(a.reference,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
@@ -204,30 +204,27 @@ test("tracking prioritizes team messages and keeps optional controls and file sa
  assert.match(attachments,/attachmentPicker\(true\)/);
 });
 
-test("friendly tracking number is a label, never a substitute for a private key",async()=>{
- const h=recoveryScenario(),code=h.newRecoveryCode(),credentials=await h.recoveryCredentials(code),short=h.shortTrackingCode(credentials.reference);
- assert.match(short,/^ML-\d{4}-\d{4}$/);
- assert.equal(h.shortTrackingCode(credentials.reference),short);
- assert.equal(h.normalizeShortTrackingCode("ml 4829 7153"),"ML-4829-7153");
- assert.equal(h.normalizeShortTrackingCode("٤٨٢٩٧١٥٣"),"ML-4829-7153");
- await assert.rejects(h.recoveryCredentials(short));
- const file=h.recoveryFileText(code);
- assert.ok(h.matchesSavedRecovery(file,code));
- assert.equal(h.readRecoveryFile(file),h.formatRecoveryCode(code));
- assert.equal(h.matchesSavedRecovery(h.recoveryFileText("ABCDEFGHJKMNPQRSTVWXYZ0123"),code),false);
- assert.throws(()=>h.matchesSavedRecovery("not a card",code));
+test("one numeric tracking credential opens the same case in all accepted formats",async()=>{
+ const h=recoveryScenario(),code="01234567890123456789",credentials=await h.recoveryCredentials(code);
+ for(const input of [h.formatRecoveryCode(code),"ML-"+h.formatRecoveryCode(code),code.replace(/[0-9]/g,n=>String.fromCharCode(0x660+Number(n))),code.replace(/[0-9]/g,n=>String.fromCharCode(0x6f0+Number(n)))]){
+  assert.equal((await h.recoveryCredentials(input)).token,credentials.token);
+  assert.equal((await h.recoveryCredentials(input)).reference,credentials.reference);
+ }
+ await assert.rejects(h.recoveryCredentials("ML-4829-7153"));
+ await assert.rejects(h.recoveryCredentials("1234567890123456789"));
+ const prior="ABCD1234EFGH5678";
+ assert.equal((await h.recoveryCredentials(prior)).token,(await h.recoveryCredentials(h.formatRecoveryCode(prior))).token);
+ const samples=new Set(Array.from({length:128},()=>h.newRecoveryCode()));
+ assert.equal(samples.size,128);for(const sample of samples)assert.match(sample,/^[0-9]{20}$/);
 });
-test("save verification requires matching file contents and avoids browser persistence",()=>{
+test("numeric tracking UI has one input and one copyable secret, without card controls",()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const receipt=source.slice(source.indexOf("function addCopyRecovery("),source.indexOf("let checkingService="));
- assert.match(receipt,/matchesSavedRecovery\(await file.text\(\),code\)/);
- assert.match(receipt,/verified.dataset.kind="success"/);
- assert.doesNotMatch(receipt,/localStorage|sessionStorage/);
+ assert.match(receipt,/writeText\(formatted\)/);
+ assert.doesNotMatch(receipt,/verifyFile|Blob|localStorage|sessionStorage|shortTrackingCode/);
  const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
- assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy/);
- assert.match(tracking,/recovery\.input\.value=code;/);
- assert.match(tracking,/جارٍ فتح الاستشارة\.\.\.";open\.click\(\)/);
+ assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy|fileInput|readRecoveryFile|بطاقة/);
  assert.match(tracking,/const c=await recoveryCredentials\(recovery\.input\.value\)/);
- assert.match(tracking,/هذا رقم مختصر للتعريف بالاستشارة/);
- assert.equal((tracking.match(/=field\("رمز المتابعة الكامل"/g)||[]).length,1);
+ assert.match(tracking,/inputMode="numeric"/);
+ assert.equal((tracking.match(/=field\("رقم المتابعة"/g)||[]).length,1);
 });
