@@ -1,3 +1,4 @@
+import {readDeviceCredentials} from "../lib/care-device-session.mjs";
 // Same-origin medical attachments. Never forward cookies, URLs, filenames or arbitrary headers.
 const origins=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -13,7 +14,9 @@ export async function onRequest({request,env}){
  if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip)||env.CARE_GUEST_RELEASE!=="approved"||typeof env.CARE_GUEST_API?.fetch!=="function")return op==="status"?json({available:false}):json({error:"Unavailable"},503);
  const h={"X-Care-Operation":op,"X-Care-Client-IP":ip};
  if(op!=="status"){
-  const r=request.headers.get("X-Care-Reference"),t=request.headers.get("X-Care-Token");
+  let r=request.headers.get("X-Care-Reference"),t=request.headers.get("X-Care-Token");
+  const short=request.headers.get("X-Care-Device-Code");
+  if(short!==null){if(r!==null||t!==null)return json({error:"Invalid request"},400);const credentials=readDeviceCredentials(request,short);if(!credentials)return json({error:"Request unavailable"},403);r=credentials.reference;t=credentials.token;}
   if(!r||!uuid.test(r)||!t||!token.test(t))return json({error:"Invalid request"},400);
   h["X-Care-Reference"]=r;h["X-Care-Token"]=t;
  }
