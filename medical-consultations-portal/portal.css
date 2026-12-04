@@ -153,3 +153,6 @@
 .care-patient-portal .tracking-backup code{font-size:14px}
 .care-patient-portal .receipt>code{font-size:clamp(23px,6vw,32px);letter-spacing:.04em}
 .care-patient-portal .receipt>button.primary{width:100%;min-height:46px}
+
+.care-patient-portal .tracking-login>.tracking-or{text-align:center;color:#68768a;font-size:13px;margin:0}
+.care-patient-portal .tracking-login>.primary{width:100%}
