@@ -109,3 +109,6 @@
 .care-patient-portal .intake-invalid{outline:2px solid #b92b45;outline-offset:4px;border-radius:8px;scroll-margin-block:100px}
 .care-patient-portal .intake-field-error{display:block;color:#92213a;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
 .care-patient-portal .attachment-picker>button.secondary{justify-self:start;max-width:100%}
+
+.care-patient-portal .notice[data-kind="success"]:not(:empty){color:#166534;background:#f0fdf4;border:1px solid #bbf7d0}
+.care-patient-portal .receipt code{font-size:clamp(14px,4.2vw,22px);font-variant-numeric:tabular-nums;letter-spacing:.025em}

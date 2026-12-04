@@ -139,7 +139,10 @@ function recoveryScenario(api=async()=>{throw Error("Unexpected request");}){
 }
 test("compact recovery uses real Web Crypto, accepts formatting, and preserves legacy wire contract",async()=>{
  const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
- assert.match(code,/^[0-9A-HJKMNP-TV-Z]{26}$/);
+ assert.match(code,/^[0-9A-HJKMNP-TV-Z]{16}$/);
+ assert.match(h.formatRecoveryCode(code),/^(?:[0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
+ const oldCode='ABCDEFGHJKMNPQRSTVWXYZ0123';assert.equal(oldCode.length,26);
+ const old=await h.recoveryCredentials(oldCode);assert.equal(old.token,(await h.recoveryCredentials(h.formatRecoveryCode(oldCode))).token);
  assert.match(a.reference,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  assert.match(a.token,/^[a-f0-9]{64}$/);
  assert.equal(a.reference,b.reference);assert.equal(a.token,b.token);
@@ -165,4 +168,14 @@ test("rate limits and explicit access failures are never bypassed by retry",asyn
   await assert.rejects(h.submitWithConfirmation({}, {reference:ref,token}));
   assert.deepEqual(calls,["submit"]);
  }
+});
+
+test("patient API calls preserve same-origin clearance without forwarding cookies through the gateway",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ assert.equal((source.match(/credentials:"same-origin"/g)||[]).length,4);
+ assert.equal((source.match(/credentials:"omit"/g)||[]).length,0);
+ const req=request({action:"status",payload:{}});req.headers.set("Cookie","cf_clearance=synthetic-test");
+ let called=false;
+ const r=await handleGuest(req,{CARE_GUEST_API:{fetch:async upstream=>{called=true;assert.equal(upstream.headers.get("cookie"),null);return Response.json({...closed,connection:"verified"});}}});
+ assert.equal(r.status,200);assert.equal(called,true);
 });
