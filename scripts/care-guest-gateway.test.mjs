@@ -141,7 +141,7 @@ test("compact recovery uses real Web Crypto, accepts formatting, and preserves l
  const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
  assert.match(code,/^[0-9A-HJKMNP-TV-Z]{16}$/);
  assert.match(h.formatRecoveryCode(code),/^(?:[0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
- const oldCode='ABCDEFGHJKMNPQRSTVWXYZ01234';assert.equal(oldCode.length,26);
+ const oldCode='ABCDEFGHJKMNPQRSTVWXYZ0123';assert.equal(oldCode.length,26);
  const old=await h.recoveryCredentials(oldCode);assert.equal(old.token,(await h.recoveryCredentials(h.formatRecoveryCode(oldCode))).token);
  assert.match(a.reference,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
  assert.match(a.token,/^[a-f0-9]{64}$/);
