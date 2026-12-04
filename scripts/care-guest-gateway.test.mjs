@@ -128,3 +128,41 @@ test("approved questionnaire snapshot opens instantly only for a verified exact 
   assert.equal(runPortalScenario("localQuestionnaire(route)",context),null);
  }
 });
+
+import {webcrypto as careTestCrypto} from "node:crypto";
+import {TextEncoder as CareTestTextEncoder} from "node:util";
+function recoveryScenario(api=async()=>{throw Error("Unexpected request");}){
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const block=source.slice(source.indexOf("const recoveryAlphabet="),source.indexOf("function addCopyRecovery("));
+ assert.ok(block.includes("async function recoveryCredentials")&&block.includes("async function submitWithConfirmation"));
+ return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
+}
+test("compact recovery uses real Web Crypto, accepts formatting, and preserves legacy wire contract",async()=>{
+ const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
+ assert.match(code,/^[0-9A-HJKMNP-TV-Z]{26}$/);
+ assert.match(a.reference,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+ assert.match(a.token,/^[a-f0-9]{64}$/);
+ assert.equal(a.reference,b.reference);assert.equal(a.token,b.token);
+ assert.ok(parseRequest({action:"read",reference:a.reference,token:a.token,payload:{}}));
+ assert.notEqual(a.token,(await h.recoveryCredentials(h.newRecoveryCode())).token);
+ await assert.rejects(h.recoveryCredentials("123"));
+});
+test("lost submit response is confirmed before any repeat",async()=>{
+ const credentials={reference:ref,token},payload={route:"family_medicine"},calls=[];
+ const h=recoveryScenario(async(action,p,c)=>{calls.push(action);assert.equal(c,credentials);if(action==="submit"){assert.equal(p,payload);throw Error("connection lost");}return {reference:ref,status:"queued"};});
+ assert.equal((await h.submitWithConfirmation(payload,credentials)).status,"queued");
+ assert.deepEqual(calls,["submit","read"]);
+});
+test("one retry uses the same reference, token and body",async()=>{
+ const credentials={reference:ref,token},payload={route:"family_medicine"},calls=[];
+ const h=recoveryScenario(async(action,p,c)=>{calls.push(action);assert.equal(c,credentials);if(action==="submit")assert.equal(p,payload);if(calls.length<3)throw Error("connection lost");return {reference:ref,status:"queued"};});
+ assert.equal((await h.submitWithConfirmation(payload,credentials)).status,"queued");
+ assert.deepEqual(calls,["submit","read","submit"]);
+});
+test("rate limits and explicit access failures are never bypassed by retry",async()=>{
+ for(const error of [Object.assign(Error("rate"),{httpStatus:429}),Object.assign(Error("deny"),{httpStatus:403}),Object.assign(Error("challenge"),{challenge:true})]){
+  const calls=[];const h=recoveryScenario(async(action)=>{calls.push(action);throw error;});
+  await assert.rejects(h.submitWithConfirmation({}, {reference:ref,token}));
+  assert.deepEqual(calls,["submit"]);
+ }
+});
