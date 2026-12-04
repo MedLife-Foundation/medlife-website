@@ -30,7 +30,7 @@ function validateQuestionFields(fields){
  }
  return seen.has("complaint");
 }
-function showNotice(text){notice.textContent=text;}
+function showNotice(text,kind=""){notice.textContent=text;if(kind)notice.dataset.kind=kind;else delete notice.dataset.kind;}
 function reset(){epoch++;content.replaceChildren();showNotice("");}
 function activeTab(tab){newBtn.setAttribute("aria-pressed",String(tab==="new"));trackBtn.setAttribute("aria-pressed",String(tab==="track"));}
 const routeIcons={
@@ -73,19 +73,19 @@ function normalizeSearch(value){return value.normalize("NFKC").replace(/[أإآ]
 async function api(action,payload={},credentials){
  const request={action,payload,...(credentials||{})};
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),action==="submit"?30000:action==="status"?15000:15000);
- try{const res=await fetch("/api/care-guest",action==="status"?{method:"GET",credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",signal:controller.signal}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
+ try{const res=await fetch("/api/care-guest",action==="status"?{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",mode:"same-origin",signal:controller.signal}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request),credentials:"same-origin",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
  if(!res.ok){const error=Error("Unavailable");error.httpStatus=res.status;error.challenge=res.headers.get("cf-mitigated")==="challenge";throw error;}if(!/application\/json/i.test(res.headers.get("Content-Type")||"")){const error=Error("Unexpected response");error.challenge=res.headers.get("cf-mitigated")==="challenge";throw error;}return await res.json();}finally{clearTimeout(timeout);}
 }
-// A single random recovery code carries 130 bits of entropy. Domain-separated hashes
+// New random recovery codes carry 80 bits of entropy; old 26-character codes remain valid. Domain-separated hashes
 // derive the existing UUID and 256-bit wire token. No database/API format changes.
 // Legacy UUID + token credentials remain valid. Never use name, birth date or phone as secrets.
 const recoveryAlphabet="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-function newRecoveryCode(){return Array.from(crypto.getRandomValues(new Uint8Array(26)),n=>recoveryAlphabet[n&31]).join("");}
+function newRecoveryCode(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>recoveryAlphabet[n&31]).join("");}
 function normalizeRecoveryCode(value){return value.toUpperCase().replace(/[\s-]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");}
-function formatRecoveryCode(value){return value.match(/.{1,5}/g).join("-");}
+function formatRecoveryCode(value){return value.match(value.length===16?/.{1,4}/g:/.{1,5}/g).join("-");}
 async function recoveryCredentials(value){
  const code=normalizeRecoveryCode(value);
- if(code.length!==26||Array.from(code).some(ch=>!recoveryAlphabet.includes(ch)))throw Error("Invalid recovery code");
+ if(![16,26].includes(code.length)||Array.from(code).some(ch=>!recoveryAlphabet.includes(ch)))throw Error("Invalid recovery code");
  const hash=async label=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("MedLife Care recovery v1:"+label+":"+code)));
  const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
  const bytes=(await hash("reference")).slice(0,16);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
@@ -211,7 +211,7 @@ function showSpecialtyGuide(){
  symptom.input.addEventListener("change",()=>result.replaceChildren());
  content.append(section);
 }
-function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع بالرقم والرمز اللذين حفظتهما.");return;}reset();if(!service?.intake_open)return;activeTab("new");
+function showRoutes(){if(busy)return;if(pending){showNotice("هناك محاولة غير مؤكدة. ارجع إلى الطلب الأصلي وأعد إرساله دون تغيير، أو تابع برمز المتابعة الذي حفظته.");return;}reset();if(!service?.intake_open)return;activeTab("new");
  const head=el("div",undefined,"route-heading"),title=el("h2","اختر الاختصاص الطبي"),count=el("span",undefined,"route-count");head.append(title,count);
  const searchWrap=el("label",undefined,"route-search"),search=el("input");search.type="search";search.placeholder="ابحث عن اختصاص طبي...";search.setAttribute("aria-label","البحث عن اختصاص طبي");search.autocomplete="off";searchWrap.append(search);
  const directory=el("div",undefined,"route-directory"),empty=el("p","لا توجد اختصاصات مطابقة لبحثك.","route-empty");empty.hidden=true;
@@ -237,7 +237,7 @@ async function readQuestionnaire(route,method){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
  try{
   const url=method==="GET"?"/api/care-guest?route="+encodeURIComponent(route.id):"/api/care-guest";
-  const response=await fetch(url,{method,headers:method==="POST"?{"Content-Type":"application/json"}:undefined,body:method==="POST"?JSON.stringify({action:"questionnaire",payload:{routeId:route.id}}):undefined,credentials:"omit",cache:"no-store",mode:"same-origin",redirect:"error",referrerPolicy:"strict-origin",signal:controller.signal});
+  const response=await fetch(url,{method,headers:method==="POST"?{"Content-Type":"application/json"}:undefined,body:method==="POST"?JSON.stringify({action:"questionnaire",payload:{routeId:route.id}}):undefined,credentials:"same-origin",cache:"no-store",mode:"same-origin",redirect:"error",referrerPolicy:"strict-origin",signal:controller.signal});
   if(!response.ok){const error=Error("Questionnaire unavailable");error.httpStatus=response.status;throw error;}
   const q=await response.json();
   if(!q||q.routeId!==route.id||!Number.isSafeInteger(q.version)||q.version<route.version||!validateQuestionFields(q.schema?.fields)){const error=Error("Invalid questionnaire");error.schemaInvalid=true;throw error;}
@@ -284,7 +284,7 @@ async function attachmentApi(op,credentials,file,requestId){
  if(file){h["Content-Type"]=file.type;h["X-Care-Size"]=String(file.size);h["X-Care-Request"]=requestId;}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),op==="status"?10000:50000);
  try{
-  const res=await fetch("/api/care-attachments",{method:op==="status"?"GET":"POST",headers:op==="status"?undefined:h,body:file??undefined,credentials:"omit",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
+  const res=await fetch("/api/care-attachments",{method:op==="status"?"GET":"POST",headers:op==="status"?undefined:h,body:file??undefined,credentials:"same-origin",cache:"no-store",redirect:"error",mode:"same-origin",referrerPolicy:"strict-origin",signal:controller.signal});
   if(!res.ok){const e=Error("Unavailable");e.httpStatus=res.status;throw e;}return await res.json();
  }finally{clearTimeout(timer);}
 }
@@ -406,7 +406,7 @@ function renderIntake(route,q){
  addCopyRecovery(receipt,recoveryCode);
  receipt.append(el("p","لا تشارك الرمز. لا نحفظه في المتصفح أو نضعه في رابط الصفحة."));
  showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status]);receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","احتفظ بهذا الرمز لمتابعة استشارتك. لا تشاركه مع أحد."));addCopyRecovery(receipt,recoveryCode);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أدناه.");}}
+ try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","احتفظ بهذا الرمز لمتابعة استشارتك. لا تشاركه مع أحد."));addCopyRecovery(receipt,recoveryCode);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
  catch(error){showNotice(submissionNotice(error));}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
