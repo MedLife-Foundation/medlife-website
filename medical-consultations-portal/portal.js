@@ -290,6 +290,28 @@ function mountTrackingAttachments(container,credentials,status,stillCurrent){
  }
  void (async()=>{const count=await refresh();if(!stillCurrent()||!["queued","assigned","in_review","needs_info","answered"].includes(status))return;try{if(!stillCurrent()||count===null||count>=5)return;const picker=attachmentPicker();picker.wrap.querySelector("h3").textContent="إضافة مرفقات جديدة";section.append(picker.wrap);const send=button("رفع الملفات المحددة",async()=>{if(busy||!stillCurrent())return;const items=picker.items();if(!items.length||items.length+count>5){showNotice("تحقق من عدد الملفات المحددة.");return;}busy=true;send.disabled=true;try{await uploadSelected(items,credentials,section);picker.clear();await refresh();}finally{busy=false;send.disabled=false;}},"primary");section.append(send);}catch{/* remain read-only */}})();
 }
+// Render only the approved notice as text nodes, never as executable HTML.
+function renderPrivacyNotice(text){
+ const outer=el("details",undefined,"privacy-copy privacy-formatted");
+ outer.append(el("summary","قراءة سياسة الخصوصية كاملة"));
+ const body=el("div",undefined,"privacy-body");outer.append(body);
+ const allowedLinks={"https://www.medlifesy.org/complaints":"https://www.medlifesy.org/complaints","info@medlifesy.org":"mailto:info@medlifesy.org"};
+ function inline(node,value){
+  const tokens=value.split(/(\*\*[^*\n]+\*\*|https:\/\/www\.medlifesy\.org\/complaints|info@medlifesy\.org)/g);
+  for(const token of tokens){if(!token)continue;if(Object.hasOwn(allowedLinks,token)){const link=el("a",token);link.href=allowedLinks[token];link.target="_blank";link.rel="noopener noreferrer";node.append(link);}else if(/^\*\*[^*\n]+\*\*$/.test(token)){node.append(el("strong",token.slice(2,-2)));}else{node.append(document.createTextNode(token));}}
+ }
+ let list=null;
+ for(const line of text.split(/\r?\n/)){
+  const t=line.trim();if(!t){list=null;continue;}
+  const heading=t.match(/^#{1,6}\s+(.+)$/),boldHeading=t.match(/^\*\*(\d+\.\s+[^*]+)\*\*$/),bullet=t.match(/^[-*]\s+(.+)$/);
+  if(bullet){if(!list){list=el("ul");body.append(list);}const item=el("li");inline(item,bullet[1]);list.append(item);continue;}
+  list=null;
+  const node=el(heading?"h4":boldHeading?"h5":"p");
+  inline(node,heading?heading[1]:boldHeading?boldHeading[1]:t);body.append(node);
+ }
+ return outer;
+}
+
 function renderIntake(route,q){
  const child=route.id==="pediatrics",special=["gynecology","obstetrics","pediatrics"].includes(route.id),safeAnswer="لا توجد أي من هذه العلامات";
  content.replaceChildren(button("‹ العودة إلى الاختصاصات",showRoutes,"back-link"),el("h2",route.label),el("p",child?"يقدم الطلب الولي القانوني البالغ للطفل فقط. يمكنه اختيار الرد عبر المنصة أو واتساب وإرفاق الصور الطبية ذات الصلة بموافقته.":"التقديم الذاتي للبالغين فقط. أجب عن الأسئلة دون معلومات غير ضرورية.","muted"),el("p",waitingNote,"waiting-note"));
@@ -310,7 +332,7 @@ function renderIntake(route,q){
  communication.append(el("h3","04  طريقة التواصل"),channel.wrap,phone.wrap,wa.wrap);
  if(child)fields.append(guardian);fields.append(identity,clinical,attachments.wrap,communication);
  const consent=check("قرأت سياسة الخصوصية وأوافق عليها."),urgent=check("أفهم أن الاستشارة الإلكترونية لا تغني عن الفحص المباشر، ولن أنتظر الرد عند وجود أعراض عاجلة.");
- const policy=el("p",service.privacy_text,"privacy-copy"),receipt=el("div",undefined,"receipt");receipt.hidden=true;const policyHeading=el("h3",child?"سياسة الخصوصية العامة — مع ملحق ولي الأمر أعلاه":"سياسة الخصوصية");
+ const policy=renderPrivacyNotice(service.privacy_text),receipt=el("div",undefined,"receipt");receipt.hidden=true;const policyHeading=el("h3",child?"سياسة الخصوصية العامة — مع ملحق ولي الأمر أعلاه":"سياسة الخصوصية");
  const submit=button("إرسال الاستشارة",async()=>{
  if(busy)return;
  if(!mode.input.value||(special&&!flag?.value())||(special&&flag.value()!==safeAnswer&&mode.input.value!=="followup_after_seeking_care")||(mode.input.value==="followup_after_seeking_care"&&!urgentCare.input.checked)){showNotice("اختر نوع الطلب. عند وجود علامات خطورة اطلب الرعاية المباشرة أولاً ولا تنتظر الرد.");return;}
