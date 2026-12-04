@@ -101,3 +101,11 @@
 .privacy-body a{color:#365779;text-decoration:underline;unicode-bidi:isolate;direction:ltr;overflow-wrap:anywhere}
 .privacy-body>:last-child{margin-bottom:0}
 @media(max-width:560px){.privacy-formatted .privacy-body{padding:12px}.privacy-formatted>summary{padding:12px}.privacy-body h5{margin-top:16px}}
+
+/* Clear, accessible intake validation and Arabic attachment selection. */
+.care-patient-portal .intake-validation-summary{background:#fff3f5;border:1px solid #efc6cd;border-radius:12px;padding:12px 14px;margin-top:14px;color:#92213a;overflow-wrap:anywhere}
+.care-patient-portal .intake-validation-summary ul{margin:6px 0;padding-inline-start:20px}
+.care-patient-portal .intake-validation-summary .back-link{display:inline-block;text-align:right;color:#92213a;text-decoration:underline;padding:2px 0;line-height:1.6;white-space:normal}
+.care-patient-portal .intake-invalid{outline:2px solid #b92b45;outline-offset:4px;border-radius:8px;scroll-margin-block:100px}
+.care-patient-portal .intake-field-error{display:block;color:#92213a;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.care-patient-portal .attachment-picker>button.secondary{justify-self:start;max-width:100%}
