@@ -451,9 +451,9 @@ function mountComplaint(details,status,credentials,stillCurrent){
  const send=button("إرسال الشكوى",async()=>{if(busy||!stillCurrent())return;const msg=body.input.value.trim();if(!select.value||msg.length<10||msg.length>2000){note.textContent="اختر النوع واكتب وصفاً واضحاً (10 أحرف على الأقل).";return;}if(!confirm("إرسال الشكوى إلى الإشراف الطبي المخوّل؟"))return;busy=true;send.disabled=true;try{const r=await api("complaint",{category:select.value,body:msg},credentials);if(r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent()){fold.remove();section.append(el("p","تم استلام شكواك. يمكنك متابعة حالتها هنا."));}}catch{if(stillCurrent())note.textContent="لم يتأكد الإرسال. حدّث تفاصيل الاستشارة للتحقق قبل إعادة المحاولة.";}finally{busy=false;send.disabled=false;}});
  fold.append(select,body.wrap,send,note);section.append(fold);details.append(section);
 }
-function patientStatus(status,hasMedicalReply){
+function patientStatus(status,hasTeamMessage){
  const names={queued:"تم استلام طلبك",assigned:"تم استلام طلبك",in_review:"استشارتك قيد المراجعة",needs_info:"نحتاج معلومات إضافية منك",answered:"تم الرد على استشارتك",closed:"اكتملت الاستشارة",cancelled:"تم إلغاء الطلب"};
- return {title:names[status],description:status==="queued"?(hasMedicalReply?"طلبك ما زال قيد المتابعة.":"سيتابع الفريق الطبي طلبك عند توفر الطبيب المناسب. لا يوجد موعد مضمون للرد."):status==="needs_info"?"يرجى قراءة رسالة الفريق وإرسال المعلومات المطلوبة.":""};
+ return {title:names[status],description:status==="queued"?(hasTeamMessage?"طلبك ما زال قيد المتابعة. لا يوجد موعد مضمون للرد النهائي.":"سيتابع الفريق الطبي طلبك عند توفر الطبيب المناسب. لا يوجد موعد مضمون للرد."):status==="needs_info"?"يرجى قراءة رسالة الفريق وإرسال المعلومات المطلوبة.":""};
 }
 function showTracking(initial){
  if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");
@@ -472,8 +472,8 @@ function showTracking(initial){
    const medical=d.messages.filter(m=>m.role!=="patient"),hasMedical=medical.length>0,ps=patientStatus(d.status,hasMedical);
    const head=el("section",undefined,"tracking-status");head.append(el("span","حالة الاستشارة","muted"),el("h3",ps.title));if(ps.description)head.append(el("p",ps.description));
    details.append(head);
-   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","الرد الطبي"));
-   if(!hasMedical)replies.append(el("p","لم يصلك رد طبي بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
+   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","رسائل الفريق الطبي"));
+   if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
    else{const latest=medical[medical.length-1],box=el("div",undefined,"tracking-medical-message");box.append(el("strong","رسالة من الفريق الطبي"));if(Number.isFinite(Date.parse(latest.created_at)))box.append(el("small",new Date(latest.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));box.append(el("p",latest.body));replies.append(box);}
    if(d.messages.length>(hasMedical?1:0)){const history=el("details",undefined,"tracking-fold");history.append(el("summary","سجل الرسائل"));for(const m of d.messages){if(hasMedical&&m===medical[medical.length-1])continue;const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));history.append(box);}replies.append(history);}
    details.append(replies);
@@ -490,7 +490,8 @@ function showTracking(initial){
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
   }catch{selected=null;login.hidden=false;showNotice("تعذر فتح الاستشارة. تحقق من رمز المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
  });
- async function action(a,p={}){if(busy||!selected)return;busy=true;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");showNotice("تم تسجيل الإجراء. حدّث تفاصيل الطلب.","success");}catch{showNotice("لم يتم تأكيد الإجراء. حدّث الطلب قبل المحاولة.");}finally{busy=false;}}
+ async function action(a,p={}){if(busy||!selected)return;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;}catch{showNotice("لم يتم تأكيد الإجراء. حدّث الطلب قبل المحاولة.");}finally{busy=false;}if(saved){await openTrackingRefresh();}}
+ async function openTrackingRefresh(){open.click();}
  login.append(el("p","أدخل رمز المتابعة الذي حفظته بعد تقديم الطلب.","muted"),recovery.wrap,legacy,open);
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
