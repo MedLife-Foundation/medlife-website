@@ -145,14 +145,9 @@
 .care-patient-portal .tracking-login p:empty{display:none}
 .care-patient-portal .receipt button{min-height:44px;margin-block:4px}
 
-.care-patient-portal .tracking-save-status{padding:10px 12px;border:1px solid #dce5ed;border-radius:10px;background:#f5f8fb;font-size:13px;line-height:1.7}
-.care-patient-portal .tracking-save-status[data-kind=success]{color:#166534;border-color:#bbf7d0;background:#f0fdf4}
-.care-patient-portal .tracking-save-status[data-kind=error]{color:#92213a;border-color:#efc6cd;background:#fff3f5}
-.care-patient-portal .tracking-backup{border-top:1px solid #dce5ed;padding-top:10px;margin-top:8px}
-.care-patient-portal .tracking-backup summary{cursor:pointer;font-weight:700;color:#34516e}
-.care-patient-portal .tracking-backup code{font-size:14px}
 .care-patient-portal .receipt>code{font-size:clamp(23px,6vw,32px);letter-spacing:.04em}
 .care-patient-portal .receipt>button.primary{width:100%;min-height:46px}
 
-.care-patient-portal .tracking-login>.tracking-or{text-align:center;color:#68768a;font-size:13px;margin:0}
 .care-patient-portal .tracking-login>.primary{width:100%}
+
+.care-patient-portal .receipt>code{font-size:clamp(16px,4.6vw,24px);letter-spacing:0;word-break:normal;overflow-wrap:anywhere;text-align:center;font-variant-numeric:tabular-nums}
