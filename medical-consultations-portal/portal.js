@@ -424,7 +424,7 @@ function renderIntake(route,q){
  const o=q.supervisionOffer,offer=CARE_SUPERVISION_CONSENT_RELEASED&&!child&&o&&o.version==="intake-supervision-v1"&&typeof o.supervisorName==="string"&&o.supervisorName.trim().length>0&&o.supervisorName.length<=200&&typeof o.notice==="string"&&o.notice.length>50&&o.notice.length<=1000&&typeof o.offerToken==="string"&&/^[0-9a-f]{64}$/.test(o.offerToken)?o:null;
  const supervisionPanel=el("section",undefined,"form-section"),supervisionConsent=check(offer?.notice||"");
  supervisionPanel.hidden=!offer;
- if(offer){supervisionPanel.append(el("h3","المتابعة والإشراف السريري — اختياري"),el("p","المشرف السريري العام: "+offer.supervisorName),supervisionConsent.wrap,el("p","يمكنك إرسال الاستشارة دون هذه الموافقة.","muted"));}
+ if(offer){supervisionPanel.append(el("h3","المتابعة والإشراف السريري — اختياري"),supervisorIdentityDetails(offer.supervisorName),supervisionConsent.wrap,el("p","يمكنك إرسال الاستشارة دون هذه الموافقة.","muted"));}
  const policy=renderPrivacyNotice(service.privacy_text),receipt=el("div",undefined,"receipt");receipt.hidden=true;const policyHeading=el("h3",child?"سياسة الخصوصية العامة — مع ملحق ولي الأمر أعلاه":"سياسة الخصوصية");
  const validationSummary=el("div",undefined,"intake-validation-summary");validationSummary.hidden=true;validationSummary.setAttribute("role","alert");
  const invalidFields=new Set();
@@ -506,6 +506,8 @@ function patientStatus(status,hasTeamMessage){
  const names={queued:"تم استلام طلبك",assigned:"تم استلام طلبك",in_review:"استشارتك قيد المراجعة",needs_info:"نحتاج معلومات إضافية منك",answered:"تم الرد على استشارتك",closed:"اكتملت الاستشارة",cancelled:"تم إلغاء الطلب"};
  return {title:names[status],description:status==="queued"?(hasTeamMessage?"طلبك ما زال قيد المتابعة. لا يوجد موعد مضمون للرد النهائي.":"سيتابع الفريق الطبي طلبك عند توفر الطبيب المناسب. لا يوجد موعد مضمون للرد."):status==="needs_info"?"يرجى قراءة رسالة الفريق وإرسال المعلومات المطلوبة.":""};
 }
+function supervisorIdentityDetails(name){const details=el("details",undefined,"privacy-details");details.append(el("summary","هوية المشرف السريري"),el("p",name));return details;}
+
 // Consent is optional and tied to the exact server-issued request and named clinician.
 function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
  const panel=el("section",undefined,"form-section tracking-clarification");
@@ -520,7 +522,7 @@ function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
    if(d?.state==="none")return;
    if(!d||!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")throw Error("Invalid");
    panel.hidden=false;
-   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","الموافقة المسجّلة عند إرسال الاستشارة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
+   panel.append(el("h3","المتابعة من المشرف السريري العام"),supervisorIdentityDetails(d.supervisorName),el("p","الموافقة المسجّلة عند إرسال الاستشارة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
    const note=el("p",undefined,"muted");note.setAttribute("role","status");
    panel.append(el("p",d.state==="approved"?"تم تسجيل موافقتك عند تقديم الاستشارة. يمكنك سحبها في أي وقت.":"الموافقة غير فعالة حالياً."));
    const revoke=button("سحب الموافقة",async()=>{
