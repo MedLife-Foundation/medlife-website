@@ -224,3 +224,23 @@
 .care-patient-portal .tracking-actions button:first-child{background:#172d47;color:#fff;border-color:#172d47}
 .care-patient-portal .tracking-result :is(button,summary,input,textarea):focus-visible{outline:2px solid #365779;outline-offset:3px}
 @media(max-width:550px){.care-patient-portal .tracking-result{gap:9px}.care-patient-portal .tracking-section-nav button{flex-basis:calc(33.333% - 5px);min-width:0;padding:7px 3px;font-size:12px}.care-patient-portal .tracking-status,.care-patient-portal .tracking-replies,.care-patient-portal .tracking-supervision{padding:11px}.care-patient-portal .tracking-conversation{padding:8px}.care-patient-portal .tracking-conversation-message{max-width:94%;padding:9px 11px}.care-patient-portal .tracking-composer{padding:9px}}
+
+/* Inline medical attachments: use the existing private upload service. */
+.care-patient-portal .chat-inline-composer{gap:8px;padding:10px}
+.care-patient-portal .chat-compose-bar{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap}
+.care-patient-portal .chat-compose-bar .field{flex:1 1 180px;margin:0;min-width:0}
+.care-patient-portal .chat-compose-bar .field>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.care-patient-portal .chat-compose-bar textarea{display:block;min-height:48px;max-height:200px;padding:10px;line-height:1.65;font-size:16px}
+.care-patient-portal .chat-compose-bar button{width:auto;min-height:46px;padding:8px 13px;white-space:nowrap}
+.care-patient-portal .chat-compose-bar .chat-attach-button{background:#eef3f8;color:#17324c;border:1px solid #dce6ef}
+.care-patient-portal .chat-upload-hint{font-size:11px;margin:0;line-height:1.65}
+.care-patient-portal .chat-selection{display:grid;gap:6px}
+.care-patient-portal .chat-preview-row{display:flex;align-items:center;gap:8px;padding:7px;background:#f2f6fa;border:1px solid #e0e7ef;border-radius:10px}
+.care-patient-portal .chat-preview-row canvas{width:52px;height:52px;border-radius:7px;flex:none}
+.care-patient-portal .chat-preview-row span{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.care-patient-portal .chat-preview-row button{width:auto;min-height:36px;margin:0;padding:4px 10px}
+.care-patient-portal .chat-attachment-history{display:grid;gap:6px;padding:10px;margin-block:8px;background:#f8fafc;border:1px solid #e0e7ef;border-radius:12px}
+.care-patient-portal .chat-attachment-history>strong{font-size:13px;color:#17324c}
+.care-patient-portal .chat-attachment-history-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border-radius:8px;padding:8px 10px;font-size:12px}
+.care-patient-portal .chat-attachment-history-row small{color:#435c75}
+@media(max-width:550px){.care-patient-portal .chat-compose-bar .field{order:-1;flex-basis:100%}.care-patient-portal .chat-compose-bar button{flex:1;padding:7px;font-size:12px}.care-patient-portal .chat-preview-row canvas{width:42px;height:42px}}

@@ -371,13 +371,14 @@ async function uploadSelected(items,credentials,container){
   catch{status.textContent=file.name+" — لم يتأكد الرفع. راجع المرفقات من صفحة المتابعة قبل إعادة المحاولة.";}
  }
 }
-function mountTrackingAttachments(container,credentials,status,stillCurrent){
+function mountTrackingAttachments(container,credentials,status,stillCurrent,onFiles=()=>{},inlineUpload=false){
  const section=el("div",undefined,"tracking-files");const state=el("p","جارٍ تحميل حالة الملفات...","muted"),list=el("div");section.append(state,list);container.append(section);
  async function refresh(){
-  try{const d=await attachmentApi("list",credentials);if(!stillCurrent())return;list.replaceChildren();const names={pending:"تم الاستلام — قيد التحقق",clean:"تم الاستلام",unscanned:"تم الاستلام",rejected:"لم يُقبل الملف",incomplete:"لم يكتمل الرفع"};const files=Array.isArray(d.files)?d.files:[];state.textContent=files.length?"المرفقات المسجلة: "+files.length:"لا توجد مرفقات مسجلة.";for(const [i,f] of files.entries()){list.append(el("p",(f.type==="application/pdf"?"تقرير طبي":"صورة طبية")+" "+(i+1)+" — "+(names[f.state]??"غير متاح"),"attachment-row"));}if(files.some(f=>f.state==="unscanned")){const security=el("details",undefined,"tracking-file-note");security.append(el("summary","معلومات أمان المرفقات"),el("p","بعض الملفات لم تخضع لفحص مضاد الفيروسات بعد.","muted"));list.append(security);}return files.length;}
-  catch{if(stillCurrent())state.textContent="تعذر التحقق من حالة المرفقات.";return null;}
+  try{const d=await attachmentApi("list",credentials);if(!stillCurrent())return;list.replaceChildren();const names={pending:"تم الاستلام — قيد التحقق",clean:"تم الاستلام",unscanned:"تم الاستلام",rejected:"لم يُقبل الملف",incomplete:"لم يكتمل الرفع"};if(!Array.isArray(d.files)||d.files.length>5)throw Error("Invalid files");const files=d.files;onFiles(files);state.textContent=files.length?"المرفقات المسجلة: "+files.length:"لا توجد مرفقات مسجلة.";for(const [i,f] of files.entries()){list.append(el("p",(f.type==="application/pdf"?"تقرير طبي":"صورة طبية")+" "+(i+1)+" — "+(names[f.state]??"غير متاح"),"attachment-row"));}if(files.some(f=>f.state==="unscanned")){const security=el("details",undefined,"tracking-file-note");security.append(el("summary","معلومات أمان المرفقات"),el("p","بعض الملفات لم تخضع لفحص مضاد الفيروسات بعد.","muted"));list.append(security);}return files.length;}
+  catch{if(stillCurrent()){state.textContent="تعذر التحقق من حالة المرفقات.";onFiles(null);}return null;}
  }
- void (async()=>{const count=await refresh();if(!stillCurrent()||!["queued","assigned","in_review","needs_info","answered"].includes(status))return;try{if(!stillCurrent()||count===null||count>=5)return;const picker=attachmentPicker(true);picker.wrap.querySelector("h3").textContent="إضافة صور جديدة";section.append(picker.wrap);const send=button("رفع الصور",async()=>{if(busy||!stillCurrent())return;const items=picker.items();if(!items.length||items.length+count>5){showNotice("تحقق من عدد الملفات المحددة.");return;}busy=true;send.disabled=true;try{await uploadSelected(items,credentials,section);picker.clear();await refresh();}finally{busy=false;send.disabled=false;}},"primary");section.append(send);}catch{/* remain read-only */}})();
+ void (async()=>{const count=await refresh();if(!stillCurrent()||!["queued","assigned","in_review","needs_info","answered"].includes(status))return;try{if(!stillCurrent()||count===null||count>=5||inlineUpload)return;const picker=attachmentPicker(true);picker.wrap.querySelector("h3").textContent="إضافة صور جديدة";section.append(picker.wrap);const send=button("رفع الصور",async()=>{if(busy||!stillCurrent())return;const items=picker.items();if(!items.length||items.length+count>5){showNotice("تحقق من عدد الملفات المحددة.");return;}busy=true;send.disabled=true;try{await uploadSelected(items,credentials,section);picker.clear();await refresh();}finally{busy=false;send.disabled=false;}},"primary");section.append(send);}catch{/* remain read-only */}})();
+ return {refresh};
 }
 // Render only the approved notice as text nodes, never as executable HTML.
 function renderPrivacyNotice(text){
@@ -586,20 +587,64 @@ function showTracking(initial){
    timeline.tabIndex=0;timeline.setAttribute("aria-label","سجل المحادثة الطبية");replies.append(timeline);
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    chatPane.append(replies);
-   if(d.status==="needs_info"|| (d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status))){
-    const replyBox=el("section",undefined,"form-section tracking-clarification tracking-composer"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
-    reply.input.rows=4;reply.input.placeholder="اكتب رسالتك هنا...";
-    const send=button("إرسال الرسالة",async()=>{if(busy||!stillCurrent())return;const body=reply.input.value.trim();if(!body){note.textContent="يرجى كتابة الرسالة قبل الإرسال.";reply.input.focus();return;}
-     send.disabled=true;reply.input.disabled=true;send.textContent="جارٍ إرسال الرسالة...";
-     const saved=await action("reply",{body},note);
-     if(!saved&&stillCurrent()){reply.input.disabled=false;send.disabled=false;send.textContent="إرسال الرسالة";}
+   const canUpload=["queued","assigned","in_review","needs_info","answered"].includes(d.status);
+   const canReply=d.status==="needs_info"||(d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status));
+   const chatFiles=el("section",undefined,"chat-attachment-history");chatFiles.hidden=true;chatFiles.setAttribute("aria-label","المرفقات المسجلة في الاستشارة");replies.append(chatFiles);
+   let attachmentController=null,knownFiles=null,updatePicker=()=>{},draftPending=()=>false;
+   function onFiles(items){
+    knownFiles=items;chatFiles.replaceChildren();chatFiles.hidden=!items?.length;
+    if(items?.length){chatFiles.append(el("strong","المرفقات المسجلة في الاستشارة"));const names={pending:"قيد التحقق",clean:"تم الاستلام",unscanned:"تم الاستلام",rejected:"لم يُقبل الملف",incomplete:"لم يكتمل الرفع"};for(const [i,f] of items.entries()){const line=el("div",undefined,"chat-attachment-history-row");line.append(el("span","صورة طبية "+(i+1)),el("small",names[f.state]??"غير متاح"));chatFiles.append(line);}}
+    updatePicker();
+   }
+   if(canReply||canUpload){
+    const replyBox=el("section",undefined,"form-section tracking-clarification tracking-composer chat-inline-composer"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
+    reply.input.rows=2;reply.input.placeholder="اكتب رسالتك هنا...";reply.wrap.hidden=!canReply;
+    const bar=el("div",undefined,"chat-compose-bar"),previews=el("div",undefined,"chat-selection"),hint=el("p","", "muted chat-upload-hint");
+    previews.hidden=true;hint.setAttribute("role","status");let chosen=[],sending=false;
+    const input=el("input"),camera=el("input");for(const picker of [input,camera]){picker.type="file";picker.accept="image/jpeg,image/png,image/webp";picker.hidden=true;picker.setAttribute("aria-label","اختيار صورة طبية");}input.multiple=true;camera.setAttribute("capture","environment");
+    const attach=button("إرفاق صور",()=>{if(!busy&&!sending&&canUpload&&knownFiles!==null)input.click();},"secondary chat-attach-button");
+    const take=button("الكاميرا",()=>{if(!busy&&!sending&&canUpload&&knownFiles!==null)camera.click();},"secondary chat-attach-button");
+    attach.setAttribute("aria-label","إرفاق صور طبية");take.setAttribute("aria-label","التقاط صورة طبية");
+    const key=f=>JSON.stringify([f.name,f.size,f.type,f.lastModified]);
+    function redraw(){
+     previews.replaceChildren();previews.hidden=!chosen.length;
+     for(const item of chosen){
+      const row=el("div",undefined,"chat-preview-row"),canvas=el("canvas");canvas.width=72;canvas.height=72;canvas.hidden=true;canvas.setAttribute("aria-label","معاينة الصورة المختارة");row.append(canvas,el("span",item.file.name+" · "+(item.file.size/1048576).toFixed(1)+" MB"),button("إزالة",()=>{if(busy||sending)return;chosen=chosen.filter(x=>x!==item);redraw();},"secondary"));
+      previews.append(row);
+      if(typeof createImageBitmap==="function")void createImageBitmap(item.file,{resizeWidth:144,resizeHeight:144,resizeQuality:"low"}).then(bitmap=>{try{if(stillCurrent()&&row.isConnected){const ctx=canvas.getContext("2d");if(ctx){ctx.drawImage(bitmap,0,0,72,72);canvas.hidden=false;}}}finally{bitmap.close();}}).catch(()=>{});
+     }
+     updatePicker();
+    }
+    function addFiles(picker){const incoming=Array.from(picker.files||[]);picker.value="";if(busy||sending||!stillCurrent()||knownFiles===null)return;
+     if(incoming.some(f=>!allowedAttachmentTypes.has(f.type)||f.size<1||f.size>attachmentLimit)){note.textContent="اختر صور JPG أو PNG أو WEBP فقط، بحد 10 MB لكل صورة.";return;}
+     const seen=new Set(chosen.map(x=>key(x.file))),fresh=[];for(const f of incoming){if(!seen.has(key(f))){seen.add(key(f));fresh.push(f);}}
+     if(knownFiles.length+chosen.length+fresh.length>5){note.textContent="الحد الأقصى 5 صور مسجلة لكل استشارة.";return;}
+     chosen.push(...fresh.map(file=>({file,id:crypto.randomUUID()})));note.textContent="";redraw();
+    }
+    input.addEventListener("change",()=>addFiles(input));camera.addEventListener("change",()=>addFiles(camera));
+    const send=button("إرسال",async()=>{
+     if(busy||sending||!stillCurrent())return;const body=canReply?reply.input.value.trim():"",items=chosen.slice();if(!body&&!items.length){note.textContent="اكتب رسالة أو اختر صورة.";return;}
+     sending=true;busy=true;updatePicker();note.textContent="جارٍ الإرسال...";
+     let uploaded=0,uploadFailed=false;
+     try{
+      if(items.length){const count=await attachmentController?.refresh();if(count===null||count===undefined||count+items.length>5){note.textContent="تعذر التحقق من السعة المتبقية أو تجاوزت حد الصور. راجع المرفقات.";return;}
+       for(const item of items){try{const result=await attachmentApi("upload",c,item.file,item.id);if(result.state!=="unscanned")throw Error("Unconfirmed");uploaded++;}catch{uploadFailed=true;break;}}
+       chosen=[];redraw();await attachmentController.refresh();
+       if(uploadFailed){note.textContent="تم تأكيد "+uploaded+" من "+items.length+" صور. لم يتأكد رفع بقية الصور؛ راجع المرفقات قبل إعادة المحاولة. "+(body?"لم تُرسل الرسالة النصية بعد.":"");return;}
+      }
+     }finally{busy=false;sending=false;updatePicker();}
+     if(!stillCurrent())return;
+     if(body){const saved=await action("reply",{body},note);if(!saved&&stillCurrent()){note.textContent=(uploaded?"تم رفع الصور؛ ":"")+"لم يتأكد إرسال الرسالة. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";updatePicker();}}
+     else if(uploaded){note.textContent="تم استلام الصور وإضافتها إلى المرفقات.";updatePicker();}
     });
-    replyBox.append(el("h3","إرسال رسالة"),reply.wrap,send,note);replies.append(replyBox);
+    updatePicker=()=>{const remaining=knownFiles===null?null:Math.max(0,5-knownFiles.length-chosen.length);attach.disabled=take.disabled=!canUpload||sending||busy||remaining===null||remaining===0;attach.hidden=take.hidden=!canUpload;send.disabled=sending||busy||(!(canReply&&reply.input.value.trim())&&!chosen.length);reply.input.disabled=sending;hint.textContent=!canUpload?"":remaining===null?"جارٍ التحقق من المرفقات أو تعذر تحميلها.":remaining===0?"تم بلوغ حد الصور المتاحة.":"يمكن إضافة "+remaining+" صور — JPG / PNG / WEBP، حتى 10 MB للصورة. لا ترسل صوراً حميمة أو صوراً لأشخاص آخرين.";};
+    reply.input.addEventListener("input",updatePicker);draftPending=()=>!!reply.input.value.trim()||chosen.length>0||sending;
+    bar.append(attach,take,reply.wrap,send);replyBox.append(input,camera,previews,bar,hint,note);replies.append(replyBox);updatePicker();
    }
    if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(privacyPane,c,stillCurrent,action);
    mountFollowup(followPane,d.followup,c,stillCurrent);
    if(d.ratingSubmitted===true){ratingPane.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(ratingPane,c,stillCurrent);}
-   const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));files.open=true;filesPane.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
+   const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));files.open=true;filesPane.append(files);attachmentController=mountTrackingAttachments(files,c,d.status,stillCurrent,onFiles,canUpload);
    const options=el("details",undefined,"tracking-fold tracking-options");options.append(el("summary","إدارة الطلب والخصوصية"));
    mountComplaint(options,d.complaintStatus,c,stillCurrent);
    const devicePanel=el("section",undefined,"form-section device-remember");privacyPane.append(devicePanel);
@@ -630,6 +675,26 @@ function showTracking(initial){
    const actions=el("div",undefined,"tracking-actions");actions.append(button("تحديث الاستشارة",()=>open.click(),"secondary"),button("إخفاء البيانات",hide,"secondary"));details.append(actions);
    details.append(el("p","عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية المباشرة ولا تنتظر الرد الإلكتروني.","waiting-note"));
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
+   // Read-only refresh while the chat is visible. Never replace an unsent draft or retry a write automatically.
+   const readSignature=value=>JSON.stringify([value.status,value.replyAvailable,value.ratingAvailable,value.ratingSubmitted,value.messages]);
+   const originalSignature=readSignature(d);
+   let pollDelay=60000;
+   async function pollChat(){
+    if(!stillCurrent())return;
+    try{
+     if(document.visibilityState==="visible"&&activeTrackingSection==="chat"&&!busy&&!draftPending()){
+      const latest=await api("read",{},c);
+      if(!stillCurrent())return;
+      if((short?deviceCodeFromReference(latest.reference)!==short:latest.reference!==c.reference)||!Object.hasOwn(labels,latest.status)||!Array.isArray(latest.messages)||!latest.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
+      if(!busy&&!draftPending()){
+       if(readSignature(latest)!==originalSignature){open.click();return;}
+       pollDelay=60000;
+      }
+     }
+    }catch(error){pollDelay=error?.httpStatus===429?180000:120000;}
+    if(stillCurrent())setTimeout(()=>void pollChat(),pollDelay);
+   }
+   setTimeout(()=>void pollChat(),pollDelay);
   }catch(error){selected=null;login.hidden=false;showNotice(parseDeviceCode(recovery.input.value)&&[400,403].includes(error?.httpStatus)?"لم يُعثر على جلسة صالحة لهذا الرقم في هذا المتصفح. استخدم رقم الاستعادة الكامل.":"تعذر فتح الاستشارة. تحقق من رقم المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
  });
  async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
