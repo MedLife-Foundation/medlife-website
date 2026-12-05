@@ -1,3 +1,4 @@
+import {deviceCodeFromReference,readDeviceCredentials,deviceCookie} from "./care-device-session.mjs";
 // Same-origin guest portal adapter. No secrets, patient data or tokens in logs.
 // A private CARE_GUEST_API service binding must be independently provisioned,
 // tested, rate limited and explicitly approved before accepting real requests.
@@ -61,7 +62,31 @@ export async function handleGuest(request,env,statusFetcher=fetch){
  if(!ORIGINS.has(url.origin)||url.search)return json({error:"Unavailable"},403);
  if(request.method!=="POST")return json({error:"Method not allowed"},405);
  if(request.headers.get("origin")!==url.origin||!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")||""))return json({error:"Invalid request"},403);
- let v;try{v=parseRequest(await readLimited(request.body));}catch{return json({error:"Invalid request"},400);}
+ let raw;try{raw=await readLimited(request.body);}catch{return json({error:"Invalid request"},400);}
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return json({error:"Invalid request"},400);
+ const operation=raw.action;
+ const empty=raw.payload&&typeof raw.payload==="object"&&!Array.isArray(raw.payload)&&Object.keys(raw.payload).length===0;
+ const short=raw.deviceCode;
+ const hasDevice=Object.hasOwn(raw,"deviceCode");
+ if(operation==="forget_device"){
+  if(!empty||Object.keys(raw).length!==3||typeof short!=="string"||!/^\d{8}$/.test(short))return json({error:"Invalid request"},400);
+  const r=json({ok:true});r.headers.set("Set-Cookie",deviceCookie(short));return r;
+ }
+ let v,rememberCode=null;
+ if(operation==="remember_device"){
+  if(!empty||hasDevice)return json({error:"Invalid request"},400);
+  v=parseRequest({...raw,action:"read"});
+  if(v){rememberCode=deviceCodeFromReference(v.reference);if(!rememberCode)return json({error:"Invalid request"},400);
+   const previous=readDeviceCredentials(request,rememberCode);
+   if(previous&&previous.reference!==v.reference)return json({error:"Request unavailable"},409);
+  }
+ }else if(hasDevice){
+  if(Object.keys(raw).some(k=>!["action","payload","deviceCode"].includes(k))||["submit","status","questionnaire"].includes(operation))return json({error:"Invalid request"},400);
+  if(operation==="verify_device"&&!empty)return json({error:"Invalid request"},400);
+  const credentials=readDeviceCredentials(request,short);
+  if(!credentials)return json({error:"Request unavailable"},403);
+  v=parseRequest({action:operation==="verify_device"?"read":operation,payload:raw.payload,...credentials});
+ }else{v=parseRequest(raw);}
  if(!v)return json({error:"Invalid request"},400);
  // The isolated service performs both rate limiting and database authentication.
  if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
@@ -74,6 +99,12 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   if(upstream.status===429)return json({error:"Try later"},429);
   if(!upstream.ok)return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
   const result=await readLimited(upstream.body,262144);
+  if(operation==="remember_device"||operation==="verify_device"){
+   if(!result||result.reference!==v.reference||!["queued","assigned","in_review","needs_info","answered","closed","cancelled"].includes(result.status))return json({error:"Request unavailable"},403);
+   const r=json({ok:true,deviceCode:rememberCode||short,reference:v.reference});
+   if(operation==="remember_device")r.headers.set("Set-Cookie",deviceCookie(rememberCode,{reference:v.reference,token:v.token}));
+   return r;
+  }
   return v.action==="status"?(result?.connection==="verified"?json({...(env.CARE_GUEST_RELEASE==="approved"?statusProjection(result):closed()),connection:"verified"}):json(await checkPublicStatus(statusFetcher))):json(result);
  }catch{return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);}
 }

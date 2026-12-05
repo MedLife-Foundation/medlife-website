@@ -113,10 +113,41 @@ function submissionNotice(error){
  if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب. احتفظ برمز المتابعة وتحقق من الحالة قبل إعادة المحاولة.";
  return "لم نتمكن من تأكيد التسجيل. احتفظ برمز المتابعة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
 }
-function addCopyRecovery(container,code){
- const formatted=formatRecoveryCode(code),display=el("code",formatted),note=el("p","احتفظ بهذا الرقم في مكان خاص. لا تشاركه مع أحد، فهو مفتاح فتح استشارتك.","muted");display.dir="ltr";note.setAttribute("role","status");
- const copy=button("نسخ رقم المتابعة",async()=>{try{await navigator.clipboard.writeText(formatted);copy.textContent="تم نسخ الرقم";note.textContent="تم نسخ الرقم. احتفظ به في مكان خاص للمتابعة لاحقاً.";}catch{const range=document.createRange();range.selectNodeContents(display);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);note.textContent="انسخ الرقم المحدد واحتفظ به في مكان خاص.";}},"secondary");
+function parseDeviceCode(value){
+ const raw=value.trim().toUpperCase().replace(/[٠-٩]/g,n=>String(n.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,n=>String(n.charCodeAt(0)-0x6f0)).replace(/[\s-]/g,"");
+ const match=raw.match(/^(?:ML)?([0-9]{8})$/);return match?match[1]:null;
+}
+function deviceCodeFromReference(reference){
+ if(typeof reference!=="string"||!/^([0-9a-f]{8})(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(reference))return null;
+ return String(parseInt(reference.slice(0,8),16)%100000000).padStart(8,"0");
+}
+function formatDeviceCode(code){return "ML-"+code.slice(0,4)+"-"+code.slice(4);}
+async function rememberDevice(credentials){
+ const expected=deviceCodeFromReference(credentials.reference);if(!expected)throw Error("Invalid reference");
+ const saved=await api("remember_device",{},credentials);
+ if(saved?.ok!==true||saved.deviceCode!==expected||saved.reference!==credentials.reference)throw Error("Not confirmed");
+ const verified=await api("verify_device",{},{deviceCode:expected});
+ if(verified?.ok!==true||verified.deviceCode!==expected||verified.reference!==credentials.reference)throw Error("Not verified");
+ return expected;
+}
+function addCopyRecovery(container,code,credentials=null){
+ const formatted=formatRecoveryCode(code),display=el("code",formatted),note=el("p","احتفظ بالرقم الكامل في مكان خاص. لا تشاركه مع أحد.","muted");display.dir="ltr";note.setAttribute("role","status");
+ const copyText=async(value,node,status)=>{try{await navigator.clipboard.writeText(value);status.textContent="تم نسخ الرقم. احتفظ به في مكان خاص.";}catch{const range=document.createRange();range.selectNodeContents(node);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);status.textContent="انسخ الرقم المحدد واحتفظ به في مكان خاص.";}}
+ const copy=button("نسخ الرقم",()=>copyText(display.textContent,display,note),"secondary");
  container.append(display,copy,note);
+ if(!credentials)return;
+ const section=el("section",undefined,"form-section device-remember"),consent=check("تذكّر استشارتي على هذا الجهاز الخاص"),save=button("تفعيل الرقم المختصر",async()=>{
+  if(!consent.input.checked||save.disabled)return;save.disabled=true;consent.input.disabled=true;state.textContent="جارٍ التحقق من تذكّر الجهاز...";
+  try{const short=await rememberDevice(credentials);if(!section.isConnected)return;
+   display.textContent=formatDeviceCode(short);note.textContent="استخدم هذا الرقم على نفس المتصفح خلال 14 يوماً كحد أقصى، ما دام الوصول للاستشارة سارياً.";
+   const backup=el("details",undefined,"tracking-fold"),full=el("code",formatted),backupNote=el("p","للعودة من جهاز آخر أو عند حذف بيانات المتصفح، احتفظ بالرقم الكامل في مكان خاص. لا ترسله لأحد.","muted");full.dir="ltr";
+   backup.append(el("summary","رقم الاستعادة الكامل (لجهاز آخر)"),full,button("نسخ رقم الاستعادة",()=>copyText(formatted,full,backupNote),"secondary"),backupNote);
+   state.textContent="تم التحقق من تذكّر الجهاز بنجاح.";
+   const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{forget.disabled=true;try{const result=await api("forget_device",{},{deviceCode:short});if(result?.ok!==true)throw Error();display.textContent=formatted;note.textContent="تم إلغاء تذكّر الجهاز. احتفظ بالرقم الكامل.";consent.input.checked=false;consent.input.disabled=false;save.disabled=true;state.textContent="تم إلغاء التذكّر على هذا المتصفح.";section.replaceChildren(consent,warning,save,state);}catch{state.textContent="لم يتأكد إلغاء التذكّر. يمكنك حذف بيانات الموقع من المتصفح.";forget.disabled=false;}},"secondary");
+   section.replaceChildren(state,backup,forget);
+  }catch{state.textContent="لم يتم تأكيد تذكّر الجهاز. الرقم الكامل ما زال صالحاً للاستعادة.";consent.input.disabled=false;save.disabled=!consent.input.checked;}
+ },"secondary"),warning=el("p","اختياري، لا تفعّله على هاتف أو متصفح مشترك. يحفظ المتصفح مفتاح دخول محمياً، وليس محتوى الاستشارة.","muted"),state=el("p",undefined,"muted");
+ state.setAttribute("role","status");save.disabled=true;consent.input.addEventListener("change",()=>{save.disabled=!consent.input.checked;});section.append(consent,warning,save,state);container.append(section);
 }
 let checkingService=false;
 let initialReadiness=null;
@@ -282,7 +313,7 @@ async function loadRoute(route){
 const allowedAttachmentTypes=new Set(["image/jpeg","image/png","image/webp"]),attachmentLimit=10485760;
 async function attachmentApi(op,credentials,file,requestId){
  const h={"X-Care-Operation":op};
- if(credentials){h["X-Care-Reference"]=credentials.reference;h["X-Care-Token"]=credentials.token;}
+ if(credentials?.deviceCode){h["X-Care-Device-Code"]=credentials.deviceCode;}else if(credentials){h["X-Care-Reference"]=credentials.reference;h["X-Care-Token"]=credentials.token;}
  if(file){h["Content-Type"]=file.type;h["X-Care-Size"]=String(file.size);h["X-Care-Request"]=requestId;}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),op==="status"?10000:50000);
  try{
@@ -408,7 +439,7 @@ function renderIntake(route,q){
  addCopyRecovery(receipt,recoveryCode);
  
  showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","انسخ رقم المتابعة للاحتفاظ به والرجوع إلى استشارتك لاحقاً."));addCopyRecovery(receipt,recoveryCode);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
+ try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","يمكنك تفعيل رقم متابعة مختصر على جهازك الخاص، أو الاحتفاظ بالرقم الكامل."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
  catch(error){showNotice(submissionNotice(error));}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
@@ -466,10 +497,10 @@ function showTracking(initial){
  recovery.input.addEventListener("input",()=>{fileNote.textContent="";});
  function hide(){if(busy)return;selected=null;lastActionNotice="";recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
  const open=button("عرض الاستشارة",async()=>{
-  if(busy)return;if(!recovery.input.value.trim()){fileNote.textContent="يرجى إدخال رقم المتابعة.";return;}if(recovery.input.value.trim()&&/^(?:ML)?[\s-]*[0-9٠-٩۰-۹]{4}[\s-]*[0-9٠-٩۰-۹]{4}$/i.test(recovery.input.value.trim())){fileNote.textContent="هذا الرقم القديم المختصر لا يكفي لفتح الاستشارة. استخدم رمز المتابعة الأصلي أو الرقم الجديد الكامل.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
-  try{const c=await recoveryCredentials(recovery.input.value);
+  if(busy)return;if(!recovery.input.value.trim()){fileNote.textContent="يرجى إدخال رقم المتابعة.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
+  try{const short=parseDeviceCode(recovery.input.value),c=short?{deviceCode:short}:await recoveryCredentials(recovery.input.value);
    const d=await api("read",{},c);
-   if(d.reference!==c.reference||!Object.hasOwn(labels,d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
+   if((short?deviceCodeFromReference(d.reference)!==short:d.reference!==c.reference)||!Object.hasOwn(labels,d.status)||!Array.isArray(d.messages)||!d.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
    selected=c;const stillCurrent=()=>selected===c&&details.isConnected;
    const medical=d.messages.filter(m=>m.role!=="patient"),hasMedical=medical.length>0,ps=patientStatus(d.status,hasMedical);
    const head=el("section",undefined,"tracking-status");head.append(el("span","حالة الاستشارة","muted"),el("h3",ps.title));if(ps.description)head.append(el("p",ps.description));
@@ -494,16 +525,18 @@ function showTracking(initial){
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
    const options=el("details",undefined,"tracking-fold tracking-options");options.append(el("summary","إدارة الطلب والخصوصية"));
    mountComplaint(options,d.complaintStatus,c,stillCurrent);
+   if(short){options.append(button("إلغاء تذكّر هذا الجهاز",async()=>{if(busy||!stillCurrent())return;if(!confirm("سيُطلب منك الرقم الكامل عند العودة. هل تريد إلغاء التذكّر؟"))return;busy=true;let removed=false;try{const r=await api("forget_device",{},{deviceCode:short});if(r?.ok!==true)throw Error();removed=true;}catch{showNotice("لم يتأكد إلغاء التذكّر. احذف بيانات الموقع إذا أردت ذلك.");}finally{busy=false;}if(removed&&stillCurrent()){hide();showNotice("تم إلغاء تذكّر الجهاز. استخدم الرقم الكامل للمتابعة.","success");}},"secondary"));}
+   else{const remember=button("تذكّر الاستشارة على هذا الجهاز الخاص",async()=>{if(busy||!stillCurrent()||!confirm("على جهازك الخاص فقط. سيحفظ المتصفح مفتاح الدخول لمدة تصل إلى 14 يوماً. احتفظ بالرقم الكامل للاستعادة. هل توافق؟"))return;busy=true;remember.disabled=true;try{const saved=await rememberDevice(c);if(!stillCurrent())return;recovery.input.value=formatDeviceCode(saved);lastActionNotice="تم تذكّر الجهاز. رقم المتابعة المختصر: "+formatDeviceCode(saved);}catch{showNotice("تعذر تأكيد تذكّر الجهاز. استخدم الرقم الكامل.");}finally{busy=false;remember.disabled=false;}if(stillCurrent()&&parseDeviceCode(recovery.input.value))open.click();},"secondary");options.append(remember);}
    if(["queued","assigned","in_review","needs_info"].includes(d.status))options.append(button("إلغاء الطلب",()=>{if(confirm("هل تريد إلغاء الاستشارة؟"))action("cancel");},"secondary"));
    options.append(button("إيقاف التواصل عبر واتساب (إن كنت وافقت عليه)",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));details.append(options);
    const actions=el("div",undefined,"tracking-actions");actions.append(button("تحديث الاستشارة",()=>open.click(),"secondary"),button("إخفاء البيانات",hide,"secondary"));details.append(actions);
    details.append(el("p","عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية المباشرة ولا تنتظر الرد الإلكتروني.","waiting-note"));
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
-  }catch{selected=null;login.hidden=false;showNotice("تعذر فتح الاستشارة. تحقق من رمز المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
+  }catch(error){selected=null;login.hidden=false;showNotice(parseDeviceCode(recovery.input.value)&&[400,403].includes(error?.httpStatus)?"لم يُعثر على جلسة صالحة لهذا الرقم في هذا المتصفح. استخدم رقم الاستعادة الكامل.":"تعذر فتح الاستشارة. تحقق من رقم المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
  });
  async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
  async function openTrackingRefresh(){open.click();}
- login.append(el("p","أدخل رقم المتابعة الذي حصلت عليه عند إرسال الاستشارة.","muted"),recovery.wrap,open,fileNote);
+ login.append(el("p","أدخل الرقم المختصر على جهازك المحفوظ، أو الرقم الكامل عند استخدام جهاز آخر.","muted"),recovery.wrap,open,fileNote);
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
 newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
