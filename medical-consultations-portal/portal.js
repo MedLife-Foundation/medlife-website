@@ -467,9 +467,9 @@ function renderIntake(route,q){
  mode.input.addEventListener("change",()=>{urgentCare.input.checked=false;refreshSafety();});urgentCare.input.addEventListener("change",refreshSafety);refreshSafety();
 }
 function mountPatientFeedback(container,credentials,stillCurrent){
- const section=el("section",undefined,"form-section"),heading=el("h3","قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
+ const section=el("section",undefined,"form-section patient-rating"),heading=el("h3","قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
  section.append(heading,hint);const fields=[["overall","الرضا العام"],["speed","سرعة الاستجابة"],["clarity","وضوح الشرح"],["respect","الاحترام وحسن التعامل"],["useful","الاستفادة من الاستشارة"]],inputs={};
- for(const [key,label] of fields){const wrap=el("fieldset",undefined,"choice-field");wrap.append(el("legend",label));inputs[key]=[];for(let n=1;n<=5;n++){const item=el("label",undefined,"check"),radio=el("input");radio.type="radio";radio.name="care-rating-"+key;radio.value=String(n);item.append(radio,el("span",n+" / 5"));wrap.append(item);inputs[key].push(radio);}section.append(wrap);}
+ for(const [key,label] of fields){const wrap=el("fieldset",undefined,"choice-field rating-field");wrap.append(el("legend",label));const row=el("div",undefined,"rating-options");inputs[key]=[];for(let n=1;n<=5;n++){const item=el("label",undefined,"rating-choice"),radio=el("input");radio.type="radio";radio.name="care-rating-"+key;radio.value=String(n);radio.setAttribute("aria-label",label+" — "+n+" من 5");const star=el("span","★","rating-star");star.setAttribute("aria-hidden","true");item.append(radio,star,el("span",String(n),"rating-number"));row.append(item);inputs[key].push(radio);}wrap.append(row);section.append(wrap);}
  const comment=field("ملاحظات اختيارية — لا تذكر معلومات صحية أو شخصية","textarea",1000);section.append(comment.wrap);
  const status=el("p",undefined,"muted");status.setAttribute("role","status");const send=button("إرسال التقييم",async()=>{
  if(busy||!stillCurrent())return;const payload={};for(const [key] of fields){const selected=inputs[key].find(x=>x.checked);if(!selected){status.textContent="يرجى تقييم المعايير الخمسة.";return;}payload[key]=Number(selected.value);}payload.comment=comment.input.value.trim()||null;
@@ -479,7 +479,7 @@ function mountPatientFeedback(container,credentials,stillCurrent){
 function mountFollowup(details,f,credentials,stillCurrent){
  if(!f||typeof f.id!=="string"||typeof f.instruction!=="string"||!Number.isFinite(Date.parse(f.dueAt))||!["scheduled","completed","cancelled"].includes(f.status))return;
  const section=el("section",undefined,"form-section");section.append(el("h3","المتابعة الطبية"),el("p",f.status==="scheduled"?"موعد متابعة محدد من الطبيب":f.status==="completed"?"تمت المتابعة":"تم إلغاء موعد المتابعة"));
- section.append(el("p",new Date(f.dueAt).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:false})+" — توقيت دمشق"),el("p",f.instruction));
+ section.append(el("p",new Date(f.dueAt).toLocaleString("ar-SY-u-nu-latn",{timeZone:"Asia/Damascus",hour12:true})+" — توقيت دمشق"),el("p",f.instruction));
  if(f.status==="scheduled"){
  section.append(el("p","إذا ظهرت أعراض خطرة، لا تنتظر موعد المتابعة واطلب الرعاية المباشرة فوراً.","muted"));
  if(f.updated)section.append(el("p","تم استلام تحديثك. راجع سجل الردود لاحقاً."));
@@ -566,7 +566,7 @@ function showTracking(initial){
     if(Number.isFinite(Date.parse(m.created_at)))box.append(el("small",new Date(m.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));
     timeline.append(box);
    }
-   replies.append(timeline);
+   timeline.tabIndex=0;timeline.setAttribute("aria-label","سجل المحادثة الطبية");replies.append(timeline);
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    details.append(replies);
    if(d.status==="needs_info"|| (d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status))){
