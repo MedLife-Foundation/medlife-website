@@ -359,7 +359,8 @@ test("remembered device consent requires a real stored tracking credential",asyn
 
 test("patient tracking permits withdrawal only, using displayed request id",async()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
- const block=source.slice(source.indexOf("function mountSupervisionConsent("),source.indexOf("function showTracking("));
+ const block=source.slice(source.indexOf("function supervisorIdentityDetails("),source.indexOf("function showTracking("));
+ assert.match(source,/supervisorIdentityDetails\(offer\.supervisorName\)/);
  assert.ok(!block.includes("supervision_accept")&&block.includes("supervision_revoke"));
  class Element{
   constructor(tag,value,cls){this.tag=tag;this.textContent=value??"";this.className=cls??"";this.children=[];this.listeners={};this.hidden=false;this.checked=false;this.disabled=false;}
@@ -385,6 +386,8 @@ test("patient tracking permits withdrawal only, using displayed request id",asyn
   const accept=find(panel,n=>n.tag==="button"&&n.textContent==="أوافق على المتابعة");
   assert.equal(accept,undefined);
   assert.equal(find(panel,n=>n.tag==="input"),undefined);
+  const identity=find(panel,n=>n.tag==="details");
+  assert.ok(identity);assert.equal(identity.open===true,false);assert.ok(find(identity,n=>n.tag==="p"&&n.textContent==="Synthetic supervisor"));assert.ok(!panel.children.some(n=>n.textContent.includes("Synthetic supervisor")));
   const revoke=find(panel,n=>n.tag==="button"&&n.textContent==="سحب الموافقة");
   assert.ok(revoke);await revoke.click();assert.deepEqual(calls,[{action:"supervision_revoke",payload:{requestId}}]);
  }
