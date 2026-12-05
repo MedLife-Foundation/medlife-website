@@ -226,6 +226,8 @@ test("numeric tracking UI has one input and one copyable secret, without card co
  assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy|fileInput|readRecoveryFile|بطاقة/);
  assert.match(tracking,/short\?\{deviceCode:short\}:await recoveryCredentials\(recovery\.input\.value\)/);
  assert.match(tracking,/inputMode="numeric"/);
+ assert.match(tracking,/field\("رقم المتابعة","text",40\)/);
+ assert.doesNotMatch(tracking,/field\("رقم المتابعة","password"/);
  assert.equal((tracking.match(/=field\("رقم المتابعة"/g)||[]).length,1);
 });
 
@@ -286,4 +288,30 @@ test("patient client verifies cookie before offering shortened access",async()=>
  assert.equal(h.deviceCodeFromReference(ref),short);assert.equal(await h.rememberDevice({reference:ref,token}),short);assert.deepEqual(calls,["remember_device","verify_device"]);
  const fail=recoveryScenario(async(action)=>action==="remember_device"?{ok:true,deviceCode:short,reference:ref}:{ok:false});
  await assert.rejects(fail.rememberDevice({reference:ref,token}));
+});
+
+test("remember-device receipt mounts real consent element and can enable, activate, forget and re-enable",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ class Element{
+  constructor(tag,text,cls){this.tag=tag;this.textContent=text??"";this.className=cls??"";this.children=[];this.listeners={};this.isConnected=true;this.checked=false;this.disabled=false;}
+  append(...children){assert.ok(children.every(x=>x instanceof Element),"non-DOM object appended");this.children.push(...children);}
+  replaceChildren(...children){this.children=[];this.append(...children);}
+  setAttribute(){}
+  addEventListener(name,fn){this.listeners[name]=fn;}
+ }
+ const el=(tag,value,cls)=>new Element(tag,value,cls);
+ const button=(label,handler,cls)=>{const b=el("button",label,cls);b.click=async()=>{if(!b.disabled)await handler();};return b;};
+ const helper=source.slice(source.indexOf("function check("),source.indexOf("function questionField("));
+ const receipt=source.slice(source.indexOf("function addCopyRecovery("),source.indexOf("let checkingService="));
+ const format=source.slice(source.indexOf("function formatDeviceCode("),source.indexOf("async function rememberDevice("));
+ const find=(root,pred)=>pred(root)?root:root.children.map(c=>find(c,pred)).find(Boolean);
+ const container=el("div"),creds={reference:ref,token};
+ const run=runPortalScenario(helper+format+receipt+"\naddCopyRecovery(container,code,creds);",{el,button,container,code:"01234567890123456789",creds,formatRecoveryCode:x=>x,rememberDevice:async()=>"48297153",api:async()=>({ok:true})});
+ const checkbox=find(container,x=>x.tag==="input"&&x.type==="checkbox"),activate=find(container,x=>x.tag==="button"&&x.textContent==="تفعيل الرقم المختصر");
+ assert.ok(checkbox&&activate);assert.equal(activate.disabled,true);
+ checkbox.checked=true;checkbox.listeners.change();assert.equal(activate.disabled,false);
+ await activate.click();assert.ok(find(container,x=>x.tag==="code"&&x.textContent==="ML-4829-7153"));
+ const forget=find(container,x=>x.tag==="button"&&x.textContent==="إلغاء تذكّر هذا الجهاز");assert.ok(forget);await forget.click();
+ assert.ok(find(container,x=>x===checkbox));assert.equal(activate.disabled,true);checkbox.checked=true;checkbox.listeners.change();assert.equal(activate.disabled,false);
+ await activate.click();assert.ok(find(container,x=>x.tag==="code"&&x.textContent==="ML-4829-7153"));
 });

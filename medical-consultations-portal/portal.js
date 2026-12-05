@@ -143,11 +143,11 @@ function addCopyRecovery(container,code,credentials=null){
    const backup=el("details",undefined,"tracking-fold"),full=el("code",formatted),backupNote=el("p","للعودة من جهاز آخر أو عند حذف بيانات المتصفح، احتفظ بالرقم الكامل في مكان خاص. لا ترسله لأحد.","muted");full.dir="ltr";
    backup.append(el("summary","رقم الاستعادة الكامل (لجهاز آخر)"),full,button("نسخ رقم الاستعادة",()=>copyText(formatted,full,backupNote),"secondary"),backupNote);
    state.textContent="تم التحقق من تذكّر الجهاز بنجاح.";
-   const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{forget.disabled=true;try{const result=await api("forget_device",{},{deviceCode:short});if(result?.ok!==true)throw Error();display.textContent=formatted;note.textContent="تم إلغاء تذكّر الجهاز. احتفظ بالرقم الكامل.";consent.input.checked=false;consent.input.disabled=false;save.disabled=true;state.textContent="تم إلغاء التذكّر على هذا المتصفح.";section.replaceChildren(consent,warning,save,state);}catch{state.textContent="لم يتأكد إلغاء التذكّر. يمكنك حذف بيانات الموقع من المتصفح.";forget.disabled=false;}},"secondary");
+   const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{forget.disabled=true;try{const result=await api("forget_device",{},{deviceCode:short});if(result?.ok!==true)throw Error();display.textContent=formatted;note.textContent="تم إلغاء تذكّر الجهاز. احتفظ بالرقم الكامل.";consent.input.checked=false;consent.input.disabled=false;save.disabled=true;state.textContent="تم إلغاء التذكّر على هذا المتصفح.";section.replaceChildren(consent.wrap,warning,save,state);}catch{state.textContent="لم يتأكد إلغاء التذكّر. يمكنك حذف بيانات الموقع من المتصفح.";forget.disabled=false;}},"secondary");
    section.replaceChildren(state,backup,forget);
   }catch{state.textContent="لم يتم تأكيد تذكّر الجهاز. الرقم الكامل ما زال صالحاً للاستعادة.";consent.input.disabled=false;save.disabled=!consent.input.checked;}
  },"secondary"),warning=el("p","اختياري، لا تفعّله على هاتف أو متصفح مشترك. يحفظ المتصفح مفتاح دخول محمياً، وليس محتوى الاستشارة.","muted"),state=el("p",undefined,"muted");
- state.setAttribute("role","status");save.disabled=true;consent.input.addEventListener("change",()=>{save.disabled=!consent.input.checked;});section.append(consent,warning,save,state);container.append(section);
+ state.setAttribute("role","status");save.disabled=true;consent.input.addEventListener("change",()=>{save.disabled=!consent.input.checked;});section.append(consent.wrap,warning,save,state);container.append(section);
 }
 let checkingService=false;
 let initialReadiness=null;
@@ -490,7 +490,7 @@ function patientStatus(status,hasTeamMessage){
 }
 function showTracking(initial){
  if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");
- const recovery=field("رقم المتابعة","password",40);recovery.input.placeholder="أدخل رقم المتابعة";recovery.input.inputMode="numeric";
+ const recovery=field("رقم المتابعة","text",40);recovery.input.placeholder="أدخل رقم المتابعة";recovery.input.inputMode="numeric";
  recovery.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";
  const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="";
  const fileNote=el("p",undefined,"muted");fileNote.setAttribute("role","status");
