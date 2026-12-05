@@ -322,3 +322,87 @@ test("remember-device receipt mounts real consent element and can enable, activa
 
 import {parseRequest as parseWorkerRequest} from "../workers/care-guest-bridge/care-guest-gateway.mjs";
 test("emergency submission independently enforces red flag and follow-up mode in both gateways",()=>{const no="لا توجد أي من هذه العلامات",yes="توجد علامة واحدة أو أكثر",unsure="لست متأكداً";for(const parse of [parseRequest,parseWorkerRequest])for(const answer of [no,yes,unsure,"",undefined,"invalid"])for(const mode of ["no","followup_after_seeking_care","unknown"]){const payload={routeId:"emergency",urgent:mode,answers:{emergency_red_flags:answer}};const expected=mode==="no"?answer===no:mode==="followup_after_seeking_care"&&[no,yes,unsure].includes(answer);assert.equal(!!parse({action:"submit",reference:"10000000-0000-4000-8000-000000000001",token:"a".repeat(64),payload}),expected,`${answer} ${mode}`);}});
+
+test("supervision consent requires exact action-specific payload and original tracking credentials",()=>{
+ const id="50000000-0000-4000-8000-000000000001";
+ for(const [action,payload] of [["supervision_read",{}],["supervision_accept",{requestId:id,consentVersion:"supervision-v1"}],["supervision_revoke",{requestId:id}]]){
+  assert.ok(parseRequest({action,reference:ref,token,payload}));
+  assert.equal(parseRequest({action,reference:ref,token:"invalid",payload}),null);
+  assert.equal(parseRequest({action,reference:ref,token,payload:{...payload,caseId:ref}}),null);
+ }
+ assert.equal(parseRequest({action:"supervision_accept",reference:ref,token,payload:{requestId:id,consentVersion:"old"}}),null);
+});
+test("supervision read and explicit decisions are routed through both protected gateways",async()=>{
+ const id="50000000-0000-4000-8000-000000000001",data={state:"pending",requestId:id,supervisorName:"Synthetic supervisor",consentVersion:"supervision-v1",private:"do not expose"};
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,{...env,CARE_GUEST_OPERATIONS:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved"},async(url,opts)=>{
+  assert.ok(url.endsWith("/medlife_care_guest_supervision_consent"));
+  assert.equal(opts.headers["X-MedLife-Care-Bridge"],env.CARE_BRIDGE_SECRET);
+  const body=JSON.parse(opts.body);assert.equal(body.p_ref,ref);assert.equal(body.p_token,token);
+  return Response.json(body.p_action==="supervision_read"?data:{ok:true,state:body.p_action==="supervision_accept"?"approved":"revoked"});
+ })}};
+ const send=async(action,payload)=>await(await handleGuest(request({action,reference:ref,token,payload}),cfg)).json();
+ const r=await send("supervision_read",{});assert.equal(r.state,"pending");assert.equal(r.private,undefined);
+ assert.deepEqual(await send("supervision_accept",{requestId:id,consentVersion:"supervision-v1"}),{ok:true,state:"approved"});
+ assert.deepEqual(await send("supervision_revoke",{requestId:id}),{ok:true,state:"revoked"});
+ const blocked=await dispatch(internal({action:"supervision_read",reference:ref,token,payload:{}}),{...env,CARE_GUEST_OPERATIONS:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved",CARE_REF_LIMIT:{limit:async()=>({success:false})}},()=>{throw Error("must not fetch");});
+ assert.equal(blocked.status,429);
+});
+test("remembered device consent requires a real stored tracking credential",async()=>{
+ const id="50000000-0000-4000-8000-000000000001",short=serverDeviceCode(ref),jar=deviceCookie(short,{reference:ref,token}).split(";")[0];
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,{...env,CARE_GUEST_OPERATIONS:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved"},async(url,opts)=>{
+  assert.ok(url.endsWith("/medlife_care_guest_supervision_consent"));assert.equal(JSON.parse(opts.body).p_token,token);return Response.json({ok:true,state:"approved"});
+ })}};
+ const body={action:"supervision_accept",deviceCode:short,payload:{requestId:id,consentVersion:"supervision-v1"}};
+ assert.equal((await handleGuest(request(body),cfg)).status,403);
+ const req=request(body);req.headers.set("Cookie",jar);assert.deepEqual(await(await handleGuest(req,cfg)).json(),{ok:true,state:"approved"});
+});
+
+test("public supervision consent controls require opt-in and use the displayed request id",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const block=source.slice(source.indexOf("function mountSupervisionConsent("),source.indexOf("function showTracking("));
+ assert.ok(block.includes("supervision_accept")&&block.includes("supervision_revoke"));
+ class Element{
+  constructor(tag,value,cls){this.tag=tag;this.textContent=value??"";this.className=cls??"";this.children=[];this.listeners={};this.hidden=false;this.checked=false;this.disabled=false;}
+  append(...nodes){assert.ok(nodes.every(n=>n instanceof Element));this.children.push(...nodes);}
+  replaceChildren(){this.children=[];}
+  setAttribute(){}
+  addEventListener(name,fn){this.listeners[name]=fn;}
+ }
+ const el=(tag,value,cls)=>new Element(tag,value,cls);
+ const button=(label,fn,cls)=>{const b=el("button",label,cls);b.click=async()=>{if(!b.disabled)await fn();};return b;};
+ const check=label=>{const wrap=el("label",label),input=el("input");wrap.append(input);return{wrap,input};};
+ const find=(root,pred)=>pred(root)?root:root.children.map(c=>find(c,pred)).find(Boolean);
+ const requestId="50000000-0000-4000-8000-000000000001";
+ for(const state of ["pending","approved","none"]){
+  const parent=el("div"),calls=[],creds={reference:ref,token};
+  const context={parent,creds,el,button,check,busy:false,confirm:()=>true,stillCurrent:()=>true,
+   api:async(action,payload,c)=>{assert.equal(action,"supervision_read");assert.equal(c,creds);return state==="none"?{state}:{state,requestId,supervisorName:"Synthetic supervisor",consentVersion:"supervision-v1"};},
+   saveAction:async(action,payload)=>{calls.push({action,payload:JSON.parse(JSON.stringify(payload))});return true;}};
+  runPortalScenario(block+"\nmountSupervisionConsent(parent,creds,stillCurrent,saveAction);",context);
+  await new Promise(resolve=>setImmediate(resolve));
+  const panel=parent.children[0];assert.equal(panel.hidden,state==="none");
+  if(state==="none"){assert.equal(panel.children.length,0);continue;}
+  const accept=find(panel,n=>n.tag==="button"&&n.textContent==="أوافق على المتابعة");
+  if(state==="pending"){
+   const input=find(panel,n=>n.tag==="input");
+   assert.ok(input&&accept);assert.equal(accept.disabled,true);
+   await accept.click();assert.equal(calls.length,0);
+   input.checked=true;input.listeners.change();assert.equal(accept.disabled,false);
+   await accept.click();assert.deepEqual(calls,[{action:"supervision_accept",payload:{requestId,consentVersion:"supervision-v1"}}]);
+  }else{
+   assert.equal(accept,undefined);
+   const revoke=find(panel,n=>n.tag==="button"&&n.textContent==="سحب الموافقة");
+   assert.ok(revoke);await revoke.click();assert.deepEqual(calls,[{action:"supervision_revoke",payload:{requestId}}]);
+  }
+ }
+});
+
+test("unreleased supervision consent cannot reach the database or interrupt ordinary tracking",async()=>{
+ const v={action:"supervision_read",reference:ref,token,payload:{}};
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:()=>{throw Error("unreleased request reached bridge");}}};
+ assert.equal((await handleGuest(request(v),cfg)).status,503);
+ assert.equal((await dispatch(internal(v),{...env,CARE_GUEST_OPERATIONS:"approved"},()=>{throw Error("unreleased request reached database");})).status,503);
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ assert.match(source,/const CARE_SUPERVISION_CONSENT_RELEASED=false;/);
+ assert.match(source,/if\(CARE_SUPERVISION_CONSENT_RELEASED&&\[/);
+});

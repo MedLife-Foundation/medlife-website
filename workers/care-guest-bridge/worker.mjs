@@ -29,6 +29,12 @@ function projection(v,d){
   const f=d.followup;const followup=f&&typeof f.id==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(f.id)&&typeof f.dueAt==="string"&&Number.isFinite(Date.parse(f.dueAt))&&typeof f.instruction==="string"&&f.instruction.length<=1500&&["scheduled","completed","cancelled"].includes(f.status)&&typeof f.updated==="boolean"?{id:f.id,dueAt:f.dueAt,instruction:f.instruction,status:f.status,updated:f.updated}:null;
   return {reference:d.reference,route:d.route,status:d.status,submitted_at:d.submitted_at,...(followup?{followup}:{}),...(d.complaintStatus===null||["open","reviewing","resolved"].includes(d.complaintStatus)?{complaintStatus:d.complaintStatus}:{}),messages:d.messages.map(m=>({role:m.role,body:m.body,created_at:m.created_at})),...(typeof d.ratingAvailable==="boolean"&&typeof d.ratingSubmitted==="boolean"?{ratingAvailable:d.ratingAvailable,ratingSubmitted:d.ratingSubmitted}:{})};
  }
+ if(v.action==="supervision_read"){
+  if(d.state==="none")return {state:"none"};
+  if(!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")return null;
+  return {state:d.state,requestId:d.requestId,supervisorName:d.supervisorName,consentVersion:d.consentVersion};
+ }
+ if(v.action==="supervision_accept"||v.action==="supervision_revoke")return d.ok===true&&d.state===(v.action==="supervision_accept"?"approved":"revoked")?{ok:true,state:d.state}:null;
  return d.ok===true?{ok:true}:null;
 }
 const ATTACHMENT_ENDPOINT="https://ftvjakwogxdlxxbpfydf.supabase.co/functions/v1/medlife-care-attachments";
@@ -78,8 +84,9 @@ export async function dispatch(request,env,fetcher=fetch){
   const bytes=new Uint8Array(size);let i=0;for(const x of chunks){bytes.set(x,i);i+=x.byteLength;}
   const v=parseRequest(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));if(!v)return json({error:"Invalid request"},400);
   if(v.action!=="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({error:"Service unavailable"},503);
+  if(v.action.startsWith("supervision_")&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
   if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success)return json({error:"Try later"},429);
-  const r=await fetcher(ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
+  const r=await fetcher(v.action.startsWith("supervision_")?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_guest_supervision_consent"):ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
   if(!r.ok)return json({error:"Request unavailable"},r.status===403?403:r.status===409?409:r.status===429?429:503);
   const out=projection(v,await r.json());if(!out)return json({error:"Invalid response"},503);
   if(v.action==="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({guest_open:false,intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null,connection:"verified"});
