@@ -289,7 +289,7 @@ test("patient client verifies cookie before offering shortened access",async()=>
  const short=serverDeviceCode(ref),calls=[],h=recoveryScenario(async(action,p,c)=>{calls.push(action);return {ok:true,deviceCode:short,reference:ref};});
  assert.equal(h.parseDeviceCode("ML-4829-7153"),"48297153");
  assert.equal(h.parseDeviceCode("٤٨٢٩٧١٥٣"),"48297153");
- assert.equal(h.deviceCodeFromReference(ref),short);assert.equal(await h.rememberDevice({reference:ref,token}),short);assert.deepEqual(calls,["remember_device","verify_device"]);
+ assert.equal(h.deviceCodeFromReference(ref),short);assert.equal(await h.rememberDevice({reference:ref,token}),short);assert.deepEqual(calls,["remember_device","confirm_device_cookie"]);
  const fail=recoveryScenario(async(action)=>action==="remember_device"?{ok:true,deviceCode:short,reference:ref}:{ok:false});
  await assert.rejects(fail.rememberDevice({reference:ref,token}));
 });
@@ -419,4 +419,33 @@ test("reply permission is forwarded only for explicitly authorized active cases"
    assert.equal(d.replyAvailable,flag===true&&!["closed","cancelled"].includes(status));
   }
  }
+});
+
+test("device cookie confirmation uses exact matching credentials without consuming clinical read quota",async()=>{
+ const {send,calls}=deviceFixture(),short=serverDeviceCode(ref),creds={reference:ref,token};
+ const r=await send({action:"remember_device",payload:{},...creds});assert.equal(r.status,200);
+ const jar=r.headers.get("Set-Cookie").split(";")[0];
+ const count=calls.length;
+ for(const cookie of ["",jar+"; "+jar,jar.replace(token,"b".repeat(64))]){
+  assert.equal((await send({action:"confirm_device_cookie",payload:{},...creds},cookie)).status,403);
+ }
+ const confirmed=await send({action:"confirm_device_cookie",payload:{},...creds},jar);
+ assert.equal(confirmed.status,200);assert.deepEqual(await confirmed.json(),{ok:true});
+ assert.equal(calls.length,count);
+ assert.equal((await send({action:"confirm_device_cookie",payload:{},...creds,deviceCode:short},jar)).status,400);
+ assert.equal((await send({action:"confirm_device_cookie",payload:{},...creds},jar,"https://other.example")).status,403);
+ // Short-number access is still authenticated through the private bridge.
+ const reopened=await send({action:"read",payload:{},deviceCode:short},jar);
+ assert.equal(reopened.status,200);assert.equal(calls.length,count+1);
+});
+test("device activation gives immediate visible feedback without an automatic extra read",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const tracking=source.slice(source.indexOf("const devicePanel=el("),source.indexOf('if(["queued","assigned","in_review","needs_info"].includes(d.status))options.append'));
+ assert.match(tracking,/renderRemembered\(saved\)/);
+ assert.match(tracking,/نسخ الرقم المختصر/);
+ assert.doesNotMatch(tracking,/open\.click\(/);
+ const helper=source.slice(source.indexOf("function rememberDeviceNotice("),source.indexOf("function addCopyRecovery("));
+ const message=runPortalScenario(helper+"\nrememberDeviceNotice",{});
+ assert.match(message({deviceStage:"cookie",httpStatus:403}),/Safari/);
+ assert.match(message({httpStatus:429}),/محاولات كثيرة/);
 });

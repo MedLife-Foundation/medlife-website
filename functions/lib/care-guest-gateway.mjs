@@ -74,6 +74,17 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   if(!empty||Object.keys(raw).length!==3||typeof short!=="string"||!/^\d{8}$/.test(short))return json({error:"Invalid request"},400);
   const r=json({ok:true});r.headers.set("Set-Cookie",deviceCookie(short));return r;
  }
+ // Check the browser accepted the cookie without spending another clinical-read quota.
+ // This endpoint returns no case data and grants no authority: both credentials must
+ // already be supplied in the request and match the HttpOnly cookie exactly.
+ if(operation==="confirm_device_cookie"){
+  if(!empty||hasDevice)return json({error:"Invalid request"},400);
+  const supplied=parseRequest({...raw,action:"read"});
+  if(!supplied)return json({error:"Invalid request"},400);
+  const code=deviceCodeFromReference(supplied.reference),stored=readDeviceCredentials(request,code);
+  if(!stored||stored.reference!==supplied.reference||stored.token!==supplied.token)return json({error:"Device cookie unavailable"},403);
+  return json({ok:true});
+ }
  let v,rememberCode=null;
  if(operation==="remember_device"){
   if(!empty||hasDevice)return json({error:"Invalid request"},400);
