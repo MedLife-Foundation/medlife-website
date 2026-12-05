@@ -5,7 +5,7 @@ import {deviceCodeFromReference,readDeviceCredentials,deviceCookie} from "./care
 const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
-const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating","followup_update","complaint"]);
+const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating","followup_update","complaint","supervision_read","supervision_accept","supervision_revoke"]);
 const excluded=new Set(["emergency"]);
 const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
@@ -28,6 +28,8 @@ export function parseRequest(v){
  }
  if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
  if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||excluded.has(v.payload.routeId))return null;return v;}
+ if(v.action==="supervision_accept")return Object.keys(v.payload).length===2&&typeof v.payload.requestId==="string"&&uuid.test(v.payload.requestId)&&v.payload.consentVersion==="supervision-v1"?v:null;
+ if(v.action==="supervision_revoke")return Object.keys(v.payload).length===1&&typeof v.payload.requestId==="string"&&uuid.test(v.payload.requestId)?v:null;
  if(v.action==="complaint")return Object.keys(v.payload).length===2&&["delay","communication","privacy","safety","other"].includes(v.payload.category)&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=10&&v.payload.body.length<=2000?v:null;
  if(v.action==="followup_update")return Object.keys(v.payload).length===2&&typeof v.payload.followupId==="string"&&uuid.test(v.payload.followupId)&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=1&&v.payload.body.length<=4000?v:null;
  if(v.action==="rating"){
