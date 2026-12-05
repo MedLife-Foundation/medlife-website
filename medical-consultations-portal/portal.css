@@ -190,3 +190,37 @@
 .care-patient-portal .tracking-pane{display:grid;gap:10px;min-width:0}
 .care-patient-portal .tracking-pane[hidden]{display:none!important}
 @media(max-width:550px){.care-patient-portal .tracking-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Patient tracking refinement: presentation only, retain consent and care actions. */
+.care-patient-portal .clinical-role-label{justify-self:start;max-width:100%;margin:0;padding:4px 12px;background:#edf3fa;border-radius:9px;color:#183552;font-weight:800;font-size:13px}
+.care-patient-portal .tracking-result{gap:12px}
+.care-patient-portal .tracking-status{padding:14px 17px;border-radius:16px;background:#f0f6fc;border-color:#dbe7f2}
+.care-patient-portal .tracking-status h3{font-weight:800;margin:3px 0;font-size:19px}
+.care-patient-portal .tracking-status p{margin:3px 0}
+.care-patient-portal .tracking-section-nav{display:flex;flex-wrap:wrap;gap:5px;padding:5px;border-radius:13px;background:#eef3f8}
+.care-patient-portal .tracking-section-nav button{flex:1 1 100px;margin:0;border-radius:9px;box-shadow:none;min-height:42px;font-weight:700}
+.care-patient-portal .tracking-replies,.care-patient-portal .tracking-fold{border-color:#dfe7ef;border-radius:15px;padding:14px;box-shadow:0 2px 8px #12203a06}
+.care-patient-portal .tracking-conversation{padding:12px;gap:12px;background:#f3f6fa;border-radius:12px;scrollbar-width:thin}
+.care-patient-portal .tracking-conversation:empty{display:none}
+.care-patient-portal .tracking-conversation-message{padding:12px 14px;border-radius:13px;max-width:min(90%,640px);box-shadow:0 2px 5px #12203a09}
+.care-patient-portal .tracking-conversation-message[data-role="supervisor"]{background:#f0f8f5;border-inline-start-color:#22836a}
+.care-patient-portal .tracking-conversation-message[data-role="provider"]{background:#fff;border-inline-start-color:#54718f}
+.care-patient-portal .tracking-conversation-message p{line-height:1.85;margin:5px 0;word-spacing:normal}
+.care-patient-portal .tracking-conversation-message small{margin-top:6px}
+.care-patient-portal .tracking-composer{background:#fff;border-color:#e2e9f1;padding:12px;gap:8px}
+.care-patient-portal .tracking-composer h3{border:0;padding:0;margin:0}
+.care-patient-portal .tracking-composer textarea{min-height:70px;resize:vertical;border-radius:11px;background:#f8fafc}
+.care-patient-portal .tracking-composer button{margin:0;border-radius:11px}
+.care-patient-portal .tracking-composer p:empty,.care-patient-portal .tracking-supervision p:empty,.care-patient-portal .device-remember p:empty{display:none}
+.care-patient-portal .tracking-supervision{background:#fff;border-color:#dce6f0;margin-top:0;padding:16px;gap:11px}
+.care-patient-portal .tracking-supervision h3{padding-bottom:8px;margin:0}
+.care-patient-portal .tracking-supervision .check{padding:12px;border:1px solid #dce6f0;border-radius:11px;background:#f7f9fc;line-height:1.9;align-items:flex-start}
+.care-patient-portal .tracking-supervision .check input{flex:0 0 18px;width:18px;height:18px;margin-top:5px;accent-color:#183552}
+.care-patient-portal .tracking-supervision p{margin:0;line-height:1.8}
+.care-patient-portal .tracking-supervision button:not(:disabled){border-color:#183552;background:#183552;color:#fff}
+.care-patient-portal .tracking-files .attachment-row{margin:0;padding:10px 12px;background:#f5f8fb;border:1px solid #e4ebf2;border-radius:9px;min-height:42px}
+.care-patient-portal .tracking-files .attachment-picker{border-style:dashed;background:#f8fafc;border-color:#c7d6e5;padding:14px}
+.care-patient-portal .tracking-actions button{margin:0;border-radius:11px}
+.care-patient-portal .tracking-actions button:first-child{background:#172d47;color:#fff;border-color:#172d47}
+.care-patient-portal .tracking-result :is(button,summary,input,textarea):focus-visible{outline:2px solid #365779;outline-offset:3px}
+@media(max-width:550px){.care-patient-portal .tracking-result{gap:9px}.care-patient-portal .tracking-section-nav button{flex-basis:calc(33.333% - 5px);min-width:0;padding:7px 3px;font-size:12px}.care-patient-portal .tracking-status,.care-patient-portal .tracking-replies,.care-patient-portal .tracking-supervision{padding:11px}.care-patient-portal .tracking-conversation{padding:8px}.care-patient-portal .tracking-conversation-message{max-width:94%;padding:9px 11px}.care-patient-portal .tracking-composer{padding:9px}}

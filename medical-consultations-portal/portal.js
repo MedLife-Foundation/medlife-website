@@ -424,7 +424,7 @@ function renderIntake(route,q){
  const o=q.supervisionOffer,offer=CARE_SUPERVISION_CONSENT_RELEASED&&o&&o.version==="intake-supervision-v1"&&typeof o.supervisorName==="string"&&o.supervisorName.trim().length>0&&o.supervisorName.length<=200&&typeof o.notice==="string"&&o.notice.length>50&&o.notice.length<=1000&&typeof o.offerToken==="string"&&/^[0-9a-f]{64}$/.test(o.offerToken)?o:null;
  const supervisionPanel=el("section",undefined,"form-section"),supervisionConsent=check(offer?.notice||"");
  supervisionPanel.hidden=!offer;
- if(offer){supervisionPanel.append(el("h3","المتابعة والإشراف السريري — اختياري"),el("p","المشرف السريري العام: "+offer.supervisorName),supervisionConsent.wrap,el("p","يمكنك إرسال الاستشارة دون هذه الموافقة.","muted"));}
+ if(offer){supervisionPanel.append(el("h3","المتابعة والإشراف السريري — اختياري"),el("p","المشرف السريري","clinical-role-label"),supervisionConsent.wrap,el("p","يمكنك إرسال الاستشارة دون هذه الموافقة.","muted"));}
  const policy=renderPrivacyNotice(service.privacy_text),receipt=el("div",undefined,"receipt");receipt.hidden=true;const policyHeading=el("h3",child?"سياسة الخصوصية العامة — مع ملحق ولي الأمر أعلاه":"سياسة الخصوصية");
  const validationSummary=el("div",undefined,"intake-validation-summary");validationSummary.hidden=true;validationSummary.setAttribute("role","alert");
  const invalidFields=new Set();
@@ -509,7 +509,7 @@ function patientStatus(status,hasTeamMessage){
 }
 // Consent is optional and tied to the exact server-issued request and named clinician.
 function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
- const panel=el("section",undefined,"form-section tracking-clarification");
+ const panel=el("section",undefined,"form-section tracking-clarification tracking-supervision");
  panel.hidden=true;parent.append(panel);
  let loading=false;
  async function refresh(){
@@ -530,12 +530,12 @@ function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
      if(!saved&&stillCurrent())accept.disabled=!consent.input.checked;
     },"secondary");
     accept.disabled=true;consent.input.addEventListener("change",()=>{accept.disabled=!consent.input.checked;});
-    panel.append(el("h3","موافقة اختيارية على المتابعة الإشرافية"),el("p","المشرف: "+d.supervisorName),consent.wrap,el("p","يمكنك متابعة الاستشارة دون هذه الموافقة.","muted"),accept,note);
+    panel.append(el("h3","موافقة اختيارية على المتابعة الإشرافية"),el("p","المشرف السريري","clinical-role-label"),consent.wrap,el("p","يمكنك متابعة الاستشارة دون هذه الموافقة.","muted"),accept,note);
     return;
    }
    if(!d||!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")throw Error("Invalid");
    panel.hidden=false;
-   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","الموافقة المسجّلة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
+   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف السريري","clinical-role-label"),el("p","الموافقة المسجّلة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
    const note=el("p",undefined,"muted");note.setAttribute("role","status");
    panel.append(el("p",d.state==="approved"?"تم تسجيل موافقتك. يمكنك سحبها في أي وقت.":"الموافقة غير فعالة حالياً."));
    const revoke=button("سحب الموافقة",async()=>{
@@ -587,7 +587,7 @@ function showTracking(initial){
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    chatPane.append(replies);
    if(d.status==="needs_info"|| (d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status))){
-    const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
+    const replyBox=el("section",undefined,"form-section tracking-clarification tracking-composer"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
     reply.input.rows=4;reply.input.placeholder="اكتب رسالتك هنا...";
     const send=button("إرسال الرسالة",async()=>{if(busy||!stillCurrent())return;const body=reply.input.value.trim();if(!body){note.textContent="يرجى كتابة الرسالة قبل الإرسال.";reply.input.focus();return;}
      send.disabled=true;reply.input.disabled=true;send.textContent="جارٍ إرسال الرسالة...";
