@@ -303,7 +303,7 @@ function localQuestionnaire(route){
 async function loadRoute(route){
  reset();activeTab("new");const current=epoch;
  content.append(el("p","جارٍ تحميل استبيان "+route.label+"..."));
- let lastError=null,questionnaire=CARE_SUPERVISION_CONSENT_RELEASED&&route.id!=="pediatrics"?null:localQuestionnaire(route);
+ let lastError=null,questionnaire=CARE_SUPERVISION_CONSENT_RELEASED?null:localQuestionnaire(route);
  for(const method of questionnaire?[]:["GET","POST"]){
   try{questionnaire=await readQuestionnaire(route,method);break;}
   catch(error){
@@ -421,7 +421,7 @@ function renderIntake(route,q){
  communication.append(el("h3","04  طريقة التواصل"),channel.wrap,phone.wrap,wa.wrap);
  if(child)fields.append(guardian);fields.append(identity,clinical,attachments.wrap,communication);
  const consent=check("قرأت سياسة الخصوصية وأوافق عليها."),urgent=check("أفهم أن الاستشارة الإلكترونية لا تغني عن الفحص المباشر، ولن أنتظر الرد عند وجود أعراض عاجلة.");
- const o=q.supervisionOffer,offer=CARE_SUPERVISION_CONSENT_RELEASED&&!child&&o&&o.version==="intake-supervision-v1"&&typeof o.supervisorName==="string"&&o.supervisorName.trim().length>0&&o.supervisorName.length<=200&&typeof o.notice==="string"&&o.notice.length>50&&o.notice.length<=1000&&typeof o.offerToken==="string"&&/^[0-9a-f]{64}$/.test(o.offerToken)?o:null;
+ const o=q.supervisionOffer,offer=CARE_SUPERVISION_CONSENT_RELEASED&&o&&o.version==="intake-supervision-v1"&&typeof o.supervisorName==="string"&&o.supervisorName.trim().length>0&&o.supervisorName.length<=200&&typeof o.notice==="string"&&o.notice.length>50&&o.notice.length<=1000&&typeof o.offerToken==="string"&&/^[0-9a-f]{64}$/.test(o.offerToken)?o:null;
  const supervisionPanel=el("section",undefined,"form-section"),supervisionConsent=check(offer?.notice||"");
  supervisionPanel.hidden=!offer;
  if(offer){supervisionPanel.append(el("h3","المتابعة والإشراف السريري — اختياري"),el("p","المشرف السريري العام: "+offer.supervisorName),supervisionConsent.wrap,el("p","يمكنك إرسال الاستشارة دون هذه الموافقة.","muted"));}
@@ -436,7 +436,7 @@ function renderIntake(route,q){
  if(!mode.input.value||(special&&!flag?.value())||(special&&flag.value()!==safeAnswer&&mode.input.value!=="followup_after_seeking_care")||(mode.input.value==="followup_after_seeking_care"&&!urgentCare.input.checked)){showNotice("اختر نوع الطلب. عند وجود علامات خطورة اطلب الرعاية المباشرة أولاً ولا تنتظر الرد.");return;}
  if(child&&(guardConsent?.value()!=="أوافق بصفتي الولي القانوني"||!byKey.get("guardian_dob")?.value()||byKey.get("guardian_dob").value()>adultCutoff.toISOString().slice(0,10)||!dob.input.value||dob.input.value<dob.input.min)){showNotice("يتطلب المسار بيانات طفل دون 18 سنة وموافقة ولي أمر قانوني بالغ.");return;}
  const payload={routeId:route.id,version:q.version,answers:Object.fromEntries(questions.filter(x=>!x.wrap.hidden&&x.value()).map(x=>[x.q.key,x.value()])),privacyVersion:service.consent_version,privacyAccepted:consent.input.checked,urgent:urgent.input.checked?mode.input.value:"unknown",fullName:name.input.value.trim(),dateOfBirth:dob.input.value,sex:sex.input.value,country:country.input.value.trim(),city:city.input.value.trim(),phone:channel.input.value==="whatsapp"?phone.input.value.trim():null,preferredChannel:channel.input.value,whatsappConsent:channel.input.value==="whatsapp"&&wa.input.checked};
- if(offer&&!supervisionPanel.hidden&&supervisionConsent.input.checked)payload.supervisionConsent={accepted:true,version:offer.version,offerToken:offer.offerToken};
+ if(offer&&!supervisionPanel.hidden&&supervisionConsent.input.checked&&(!child||byKey.get("guardian_attachments")?.value()==="أوافق على إرفاق الصور الطبية"))payload.supervisionConsent={accepted:true,version:offer.version,offerToken:offer.offerToken};
  const errors=[];
  const invalid=(condition,wrap,message)=>{if(condition)errors.push({wrap,message});};
  invalid(payload.fullName.length<2,name.wrap,"يرجى إدخال الاسم الكامل.");
@@ -462,7 +462,7 @@ function renderIntake(route,q){
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
  content.append(fields,policyHeading,policy,consent.wrap,supervisionPanel,urgent.wrap,validationSummary,submit,receipt);
- function refreshSafety(){const answered=!special||!!flag.value(),risk=special&&answered&&flag.value()!==safeAnswer;if(risk)mode.input.value="followup_after_seeking_care";mode.input.disabled=!!risk;mode.wrap.hidden=!answered;const followup=mode.input.value==="followup_after_seeking_care";urgentWarning.hidden=!answered||!followup;urgentCare.wrap.hidden=!answered||!followup;const ok=answered&&!!mode.input.value&&(!followup||urgentCare.input.checked);for(const node of [fields,policyHeading,policy,consent.wrap,urgent.wrap,submit])node.hidden=emergency?false:!ok;supervisionPanel.hidden=!offer||(!emergency&&!ok);if(supervisionPanel.hidden)supervisionConsent.input.checked=false;if(!ok&&!emergency){clearValidation();consent.input.checked=false;urgent.input.checked=false;}if(!followup)urgentCare.input.checked=false;}
+ function refreshSafety(){const answered=!special||!!flag.value(),risk=special&&answered&&flag.value()!==safeAnswer;if(risk)mode.input.value="followup_after_seeking_care";mode.input.disabled=!!risk;mode.wrap.hidden=!answered;const followup=mode.input.value==="followup_after_seeking_care";urgentWarning.hidden=!answered||!followup;urgentCare.wrap.hidden=!answered||!followup;const ok=answered&&!!mode.input.value&&(!followup||urgentCare.input.checked);for(const node of [fields,policyHeading,policy,consent.wrap,urgent.wrap,submit])node.hidden=emergency?false:!ok;supervisionPanel.hidden=!offer||(!emergency&&!ok)||(child&&(guardConsent?.value()!=="أوافق بصفتي الولي القانوني"||byKey.get("guardian_attachments")?.value()!=="أوافق على إرفاق الصور الطبية"));if(supervisionPanel.hidden)supervisionConsent.input.checked=false;if(!ok&&!emergency){clearValidation();consent.input.checked=false;urgent.input.checked=false;}if(!followup)urgentCare.input.checked=false;}
  if(special)flag.wrap.addEventListener("change",()=>{urgentCare.input.checked=false;refreshSafety();});
  mode.input.addEventListener("change",()=>{urgentCare.input.checked=false;refreshSafety();});urgentCare.input.addEventListener("change",refreshSafety);refreshSafety();
 }
