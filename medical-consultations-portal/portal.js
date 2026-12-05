@@ -519,11 +519,25 @@ function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
    const d=await api("supervision_read",{},credentials);
    if(!stillCurrent())return;
    if(d?.state==="none")return;
+   if(d?.state==="available"){
+    if(d.version!=="tracking-supervision-v1"||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||typeof d.notice!=="string"||d.notice.length<50||d.notice.length>1000||typeof d.offerToken!=="string"||!(/^[0-9a-f]{64}$/).test(d.offerToken))throw Error("Invalid offer");
+    panel.hidden=false;
+    const consent=check(d.notice),note=el("p",undefined,"muted");note.setAttribute("role","status");
+    const accept=button("تأكيد الموافقة على المتابعة",async()=>{
+     if(busy||!stillCurrent()||!consent.input.checked)return;
+     accept.disabled=true;
+     const saved=await saveAction("supervision_accept",{accepted:true,version:d.version,offerToken:d.offerToken},note);
+     if(!saved&&stillCurrent())accept.disabled=!consent.input.checked;
+    },"secondary");
+    accept.disabled=true;consent.input.addEventListener("change",()=>{accept.disabled=!consent.input.checked;});
+    panel.append(el("h3","موافقة اختيارية على المتابعة الإشرافية"),el("p","المشرف: "+d.supervisorName),consent.wrap,el("p","يمكنك متابعة الاستشارة دون هذه الموافقة.","muted"),accept,note);
+    return;
+   }
    if(!d||!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")throw Error("Invalid");
    panel.hidden=false;
-   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","الموافقة المسجّلة عند إرسال الاستشارة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
+   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","الموافقة المسجّلة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
    const note=el("p",undefined,"muted");note.setAttribute("role","status");
-   panel.append(el("p",d.state==="approved"?"تم تسجيل موافقتك عند تقديم الاستشارة. يمكنك سحبها في أي وقت.":"الموافقة غير فعالة حالياً."));
+   panel.append(el("p",d.state==="approved"?"تم تسجيل موافقتك. يمكنك سحبها في أي وقت.":"الموافقة غير فعالة حالياً."));
    const revoke=button("سحب الموافقة",async()=>{
     if(busy||!stillCurrent()||!confirm("تأكيد سحب موافقتك على المتابعة الإشرافية؟"))return;
     revoke.disabled=true;const saved=await saveAction("supervision_revoke",{requestId:d.requestId},note);
