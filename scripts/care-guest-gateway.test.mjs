@@ -135,7 +135,7 @@ function recoveryScenario(api=async()=>{throw Error("Unexpected request");}){
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const block=source.slice(source.indexOf("const recoveryAlphabet="),source.indexOf("function addCopyRecovery("));
  assert.ok(block.includes("async function recoveryCredentials")&&block.includes("async function submitWithConfirmation"));
- return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
+ return runPortalScenario(block+"\n({newRecoveryCode,normalizeRecoveryCode,formatRecoveryCode,recoveryCredentials,submitWithConfirmation,submissionNotice,parseDeviceCode,deviceCodeFromReference,formatDeviceCode,rememberDevice});",{crypto:careTestCrypto,TextEncoder:CareTestTextEncoder,labels:{queued:"queued",assigned:"assigned"},api,setTimeout:fn=>fn()});
 }
 test("compact recovery uses real Web Crypto, accepts formatting, and preserves legacy wire contract",async()=>{
  const h=recoveryScenario(),code=h.newRecoveryCode(),a=await h.recoveryCredentials(code),b=await h.recoveryCredentials(h.formatRecoveryCode(code).toLowerCase());
@@ -220,11 +220,70 @@ test("one numeric tracking credential opens the same case in all accepted format
 test("numeric tracking UI has one input and one copyable secret, without card controls",()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const receipt=source.slice(source.indexOf("function addCopyRecovery("),source.indexOf("let checkingService="));
- assert.match(receipt,/writeText\(formatted\)/);
+ assert.match(receipt,/writeText\(value\)/);
  assert.doesNotMatch(receipt,/verifyFile|Blob|localStorage|sessionStorage|shortTrackingCode/);
  const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
  assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy|fileInput|readRecoveryFile|بطاقة/);
- assert.match(tracking,/const c=await recoveryCredentials\(recovery\.input\.value\)/);
+ assert.match(tracking,/short\?\{deviceCode:short\}:await recoveryCredentials\(recovery\.input\.value\)/);
  assert.match(tracking,/inputMode="numeric"/);
  assert.equal((tracking.match(/=field\("رقم المتابعة"/g)||[]).length,1);
+});
+
+import {deviceCodeFromReference as serverDeviceCode,readDeviceCredentials,deviceCookie} from "../functions/lib/care-device-session.mjs";
+import {onRequest as attachmentGateway} from "../functions/api/care-attachments.js";
+function deviceFixture(){
+ const calls=[],cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:async r=>{
+  assert.equal(r.headers.get("Cookie"),null);
+  if(new URL(r.url).pathname==="/attachments"){
+   calls.push({action:"attachment",reference:r.headers.get("X-Care-Reference"),token:r.headers.get("X-Care-Token")});
+   return r.headers.get("X-Care-Reference")===ref&&r.headers.get("X-Care-Token")===token?Response.json({files:[]}):Response.json({}, {status:403});
+  }
+  const data=await r.json();calls.push(data);
+  return data.reference===ref&&data.token===token?Response.json(data.action==="read"?{reference:ref,status:"queued",messages:[]}:{ok:true}):Response.json({}, {status:403});
+ }}};
+ const send=(data,cookie="",origin="https://medlifesy.org")=>{const r=request(data,origin);if(cookie)r.headers.set("Cookie",cookie);return handleGuest(r,cfg);};
+ return {cfg,calls,send};
+}
+test("remember device requires authenticated read, safe cookie and successful readback; short number alone is denied",async()=>{
+ const {send,calls}=deviceFixture(),short=serverDeviceCode(ref);
+ let r=await send({action:"read",deviceCode:short,payload:{}});assert.equal(r.status,403);assert.equal(calls.length,0);
+ r=await send({action:"remember_device",reference:ref,token:"b".repeat(64),payload:{}});assert.equal(r.status,403);assert.equal(r.headers.get("Set-Cookie"),null);
+ r=await send({action:"remember_device",reference:ref,token,payload:{}});assert.equal(r.status,200);
+ const cookie=r.headers.get("Set-Cookie");assert.match(cookie,/^__Host-mlcare-\d{8}=/);for(const attribute of ["Path=/","Secure","HttpOnly","SameSite=Strict","Max-Age=1209600"])assert.ok(cookie.includes(attribute));
+ assert.doesNotMatch(cookie,/Domain=/i);const payload=await r.json();assert.deepEqual(payload,{ok:true,deviceCode:short,reference:ref});
+ const jar=cookie.split(";")[0];
+ r=await send({action:"verify_device",deviceCode:short,payload:{}},jar);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,deviceCode:short,reference:ref});assert.equal(r.headers.get("Set-Cookie"),null);
+ r=await send({action:"read",deviceCode:short,payload:{}},jar);assert.equal(r.status,200);assert.equal((await r.json()).reference,ref);
+ r=await send({action:"reply",deviceCode:short,payload:{body:"test clarification"}},jar);assert.equal(r.status,200);assert.deepEqual(calls.at(-1),{action:"reply",payload:{body:"test clarification"},reference:ref,token});
+ r=await send({action:"read",deviceCode:short,payload:{}},jar,"https://other.example");assert.equal(r.status,403);
+ r=await send({action:"forget_device",deviceCode:short,payload:{}},jar);assert.equal(r.status,200);assert.match(r.headers.get("Set-Cookie"),/Max-Age=0/);
+ r=await send({action:"read",deviceCode:short,payload:{}});assert.equal(r.status,403);
+});
+test("malformed, mixed, duplicate or mismatched cookies fail closed; no short-number lookup exists",async()=>{
+ const {send,calls}=deviceFixture(),short=serverDeviceCode(ref),jar=deviceCookie(short,{reference:ref,token}).split(";")[0];
+ for(const cookie of ["",jar+"; "+jar,jar.replace(token,"bad"),jar.replace(ref,"50000000-0000-4000-8000-000000000001")]){
+  const r=await send({action:"read",deviceCode:short,payload:{}},cookie);assert.equal(r.status,403);
+ }
+ assert.equal(calls.length,0);
+ assert.equal((await send({action:"read",reference:ref,token,deviceCode:short,payload:{}},jar)).status,400);
+ assert.equal((await send({action:"submit",deviceCode:short,payload:{routeId:"family_medicine"}},jar)).status,400);
+ const bad=jar.replace(token,"b".repeat(64));assert.equal((await send({action:"read",deviceCode:short,payload:{}},bad)).status,403);
+ const other=(parseInt(ref.slice(0,8),16)+100000000).toString(16).padStart(8,"0")+ref.slice(8);
+ assert.equal(serverDeviceCode(other),short);
+ assert.equal((await send({action:"remember_device",reference:other,token,payload:{}},jar)).status,409);
+});
+test("remembered-device attachments keep original bridge authorization",async()=>{
+ const {cfg,calls}=deviceFixture(),short=serverDeviceCode(ref),jar=deviceCookie(short,{reference:ref,token}).split(";")[0];
+ const send=async(cookie,extra={})=>attachmentGateway({env:cfg,request:new Request("https://medlifesy.org/api/care-attachments",{method:"POST",headers:{Origin:"https://medlifesy.org","CF-Connecting-IP":"192.0.2.1","X-Care-Operation":"list","X-Care-Device-Code":short,Cookie:cookie,...extra}})});
+ assert.equal((await send("")).status,403);assert.equal(calls.length,0);
+ assert.equal((await send(jar,{"X-Care-Reference":ref})).status,400);
+ assert.equal((await send(jar)).status,200);assert.deepEqual(calls[0],{action:"attachment",reference:ref,token});
+});
+test("patient client verifies cookie before offering shortened access",async()=>{
+ const short=serverDeviceCode(ref),calls=[],h=recoveryScenario(async(action,p,c)=>{calls.push(action);return {ok:true,deviceCode:short,reference:ref};});
+ assert.equal(h.parseDeviceCode("ML-4829-7153"),"48297153");
+ assert.equal(h.parseDeviceCode("٤٨٢٩٧١٥٣"),"48297153");
+ assert.equal(h.deviceCodeFromReference(ref),short);assert.equal(await h.rememberDevice({reference:ref,token}),short);assert.deepEqual(calls,["remember_device","verify_device"]);
+ const fail=recoveryScenario(async(action)=>action==="remember_device"?{ok:true,deviceCode:short,reference:ref}:{ok:false});
+ await assert.rejects(fail.rememberDevice({reference:ref,token}));
 });
