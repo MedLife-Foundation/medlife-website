@@ -353,3 +353,43 @@ test("remembered device consent requires a real stored tracking credential",asyn
  assert.equal((await handleGuest(request(body),cfg)).status,403);
  const req=request(body);req.headers.set("Cookie",jar);assert.deepEqual(await(await handleGuest(req,cfg)).json(),{ok:true,state:"approved"});
 });
+
+test("public supervision consent controls require opt-in and use the displayed request id",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const block=source.slice(source.indexOf("function mountSupervisionConsent("),source.indexOf("function showTracking("));
+ assert.ok(block.includes("supervision_accept")&&block.includes("supervision_revoke"));
+ class Element{
+  constructor(tag,value,cls){this.tag=tag;this.textContent=value??"";this.className=cls??"";this.children=[];this.listeners={};this.hidden=false;this.checked=false;this.disabled=false;}
+  append(...nodes){assert.ok(nodes.every(n=>n instanceof Element));this.children.push(...nodes);}
+  replaceChildren(){this.children=[];}
+  setAttribute(){}
+  addEventListener(name,fn){this.listeners[name]=fn;}
+ }
+ const el=(tag,value,cls)=>new Element(tag,value,cls);
+ const button=(label,fn,cls)=>{const b=el("button",label,cls);b.click=async()=>{if(!b.disabled)await fn();};return b;};
+ const check=label=>{const wrap=el("label",label),input=el("input");wrap.append(input);return{wrap,input};};
+ const find=(root,pred)=>pred(root)?root:root.children.map(c=>find(c,pred)).find(Boolean);
+ const requestId="50000000-0000-4000-8000-000000000001";
+ for(const state of ["pending","approved","none"]){
+  const parent=el("div"),calls=[],creds={reference:ref,token};
+  const context={parent,creds,el,button,check,busy:false,confirm:()=>true,stillCurrent:()=>true,
+   api:async(action,payload,c)=>{assert.equal(action,"supervision_read");assert.equal(c,creds);return state==="none"?{state}:{state,requestId,supervisorName:"Synthetic supervisor",consentVersion:"supervision-v1"};},
+   saveAction:async(action,payload)=>{calls.push({action,payload:JSON.parse(JSON.stringify(payload))});return true;}};
+  runPortalScenario(block+"\nmountSupervisionConsent(parent,creds,stillCurrent,saveAction);",context);
+  await new Promise(resolve=>setImmediate(resolve));
+  const panel=parent.children[0];assert.equal(panel.hidden,state==="none");
+  if(state==="none"){assert.equal(panel.children.length,0);continue;}
+  const accept=find(panel,n=>n.tag==="button"&&n.textContent==="أوافق على المتابعة");
+  if(state==="pending"){
+   const input=find(panel,n=>n.tag==="input");
+   assert.ok(input&&accept);assert.equal(accept.disabled,true);
+   await accept.click();assert.equal(calls.length,0);
+   input.checked=true;input.listeners.change();assert.equal(accept.disabled,false);
+   await accept.click();assert.deepEqual(calls,[{action:"supervision_accept",payload:{requestId,consentVersion:"supervision-v1"}}]);
+  }else{
+   assert.equal(accept,undefined);
+   const revoke=find(panel,n=>n.tag==="button"&&n.textContent==="سحب الموافقة");
+   assert.ok(revoke);await revoke.click();assert.deepEqual(calls,[{action:"supervision_revoke",payload:{requestId}}]);
+  }
+ }
+});
