@@ -90,6 +90,7 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   v=parseRequest({action:operation==="verify_device"?"read":operation,payload:raw.payload,...credentials});
  }else{v=parseRequest(raw);}
  if(!v)return json({error:"Invalid request"},400);
+ if(v.action.startsWith("supervision_")&&env?.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
  // The isolated service performs both rate limiting and database authentication.
  if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
  if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
