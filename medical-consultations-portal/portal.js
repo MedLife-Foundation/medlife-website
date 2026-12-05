@@ -1,3 +1,5 @@
+// Keep supervision consent hidden until coordinated clinical/privacy and database release approval.
+const CARE_SUPERVISION_CONSENT_RELEASED=false;
 const $=id=>document.getElementById(id);
 const status=$("status"),content=$("content"),notice=$("notice"),tabs=$("tabs"),newBtn=$("new"),trackBtn=$("track");
 const labels={queued:"بانتظار الإسناد",assigned:"تم استلام الطلب",in_review:"قيد الدراسة",needs_info:"بانتظار معلومات إضافية",answered:"تم الرد",closed:"مغلقة",cancelled:"ملغاة"};
@@ -489,6 +491,50 @@ function patientStatus(status,hasTeamMessage){
  const names={queued:"تم استلام طلبك",assigned:"تم استلام طلبك",in_review:"استشارتك قيد المراجعة",needs_info:"نحتاج معلومات إضافية منك",answered:"تم الرد على استشارتك",closed:"اكتملت الاستشارة",cancelled:"تم إلغاء الطلب"};
  return {title:names[status],description:status==="queued"?(hasTeamMessage?"طلبك ما زال قيد المتابعة. لا يوجد موعد مضمون للرد النهائي.":"سيتابع الفريق الطبي طلبك عند توفر الطبيب المناسب. لا يوجد موعد مضمون للرد."):status==="needs_info"?"يرجى قراءة رسالة الفريق وإرسال المعلومات المطلوبة.":""};
 }
+// Consent is optional and tied to the exact server-issued request and named clinician.
+function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
+ const panel=el("section",undefined,"form-section tracking-clarification");
+ panel.hidden=true;parent.append(panel);
+ let loading=false;
+ async function refresh(){
+  if(loading||!stillCurrent())return;loading=true;
+  panel.replaceChildren();panel.hidden=true;
+  try{
+   const d=await api("supervision_read",{},credentials);
+   if(!stillCurrent())return;
+   if(d?.state==="none")return;
+   if(!d||!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")throw Error("Invalid");
+   panel.hidden=false;
+   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","يمكنك السماح لهذا المشرف بمراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لهذه الاستشارة لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
+   const note=el("p",undefined,"muted");note.setAttribute("role","status");
+   let accepting=false;
+   if(d.state==="pending"){
+    const consent=check("أوافق طوعاً على اطلاع هذا المشرف المحدد على هذه الاستشارة للغرض الموضح أعلاه.");
+    const accept=button("أوافق على المتابعة",async()=>{
+     if(accepting||busy||!stillCurrent()||!consent.input.checked)return;
+     accepting=true;accept.disabled=true;consent.input.disabled=true;
+     const saved=await saveAction("supervision_accept",{requestId:d.requestId,consentVersion:d.consentVersion},note);
+     if(!saved&&stillCurrent()){accepting=false;consent.input.disabled=false;accept.disabled=!consent.input.checked;}
+    });
+    accept.disabled=true;
+    consent.input.addEventListener("change",()=>{accept.disabled=!consent.input.checked||accepting;});
+    panel.append(consent.wrap,el("p","رفض الطلب لا يؤثر على حقك في الاستشارة العادية.","muted"),accept);
+   }else panel.append(el("p",d.state==="approved"?"تم تسجيل الموافقة. يمكنك سحبها في أي وقت.":"التفويض غير متاح حالياً."));
+   const revoke=button(d.state==="pending"?"رفض الطلب":"سحب الموافقة",async()=>{
+    if(busy||accepting||!stillCurrent()||!confirm("تأكيد رفض الطلب أو سحب موافقتك على المتابعة؟"))return;
+    revoke.disabled=true;const saved=await saveAction("supervision_revoke",{requestId:d.requestId},note);
+    if(!saved&&stillCurrent())revoke.disabled=false;
+   },"secondary");
+   panel.append(revoke,note);
+  }catch{
+   if(!stillCurrent())return;
+   // Older backends have no consent endpoint. Do not break tracking or expose data.
+   panel.hidden=false;panel.append(el("p","تعذّر التحقق من طلب المتابعة الإشرافية.","muted"),button("إعادة المحاولة",()=>void refresh(),"secondary"));
+  }finally{loading=false;}
+ }
+ void refresh();
+}
+
 function showTracking(initial){
  if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");
  const recovery=field("رقم المتابعة","text",40);recovery.input.placeholder="أدخل رقم المتابعة";recovery.input.inputMode="numeric";
@@ -530,6 +576,7 @@ function showTracking(initial){
     });
     replyBox.append(el("h3","إرسال رسالة"),reply.wrap,send,note);replies.append(replyBox);
    }
+   if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(details,c,stillCurrent,action);
    mountFollowup(details,d.followup,c,stillCurrent);
    if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(details,c,stillCurrent);}
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
