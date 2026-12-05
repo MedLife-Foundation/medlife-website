@@ -10,7 +10,7 @@ export function onRequest({request,env}){
   let payload={action:"status",payload:{}};
   if(url.search){
    const entries=[...url.searchParams.entries()];
-   if(entries.length!==1||entries[0][0]!=="route"||!/^[a-z][a-z0-9_]{0,63}$/.test(entries[0][1])||entries[0][1]==="emergency")return deny();
+   if(entries.length!==1||entries[0][0]!=="route"||!/^[a-z][a-z0-9_]{0,63}$/.test(entries[0][1]))return deny();
    payload={action:"questionnaire",payload:{routeId:entries[0][1]}};
   }
   const headers=new Headers({"Origin":url.origin,"Content-Type":"application/json"});

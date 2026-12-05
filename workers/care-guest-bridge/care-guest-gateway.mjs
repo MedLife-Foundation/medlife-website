@@ -5,7 +5,7 @@ const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
 const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating","followup_update","complaint"]);
-const excluded=new Set(["emergency"]);
+function validEmergencyMode(p){const answer=p.answers?.emergency_red_flags;return p.routeId!=="emergency"||((p.urgent==="no"&&answer==="لا توجد أي من هذه العلامات")||(p.urgent==="followup_after_seeking_care"&&["لا توجد أي من هذه العلامات","توجد علامة واحدة أو أكثر","لست متأكداً"].includes(answer)));}
 const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
 async function readLimited(stream,max=80000){
@@ -22,11 +22,11 @@ export function parseRequest(v){
  if(v.action==="status"||v.action==="questionnaire"){
   if("reference" in v||"token" in v)return null;
   if(v.action==="status"&&Object.keys(v.payload).length===0)return v;
-  if(v.action==="questionnaire"&&Object.keys(v.payload).length===1&&typeof v.payload.routeId==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(v.payload.routeId)&&!excluded.has(v.payload.routeId))return v;
+  if(v.action==="questionnaire"&&Object.keys(v.payload).length===1&&typeof v.payload.routeId==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(v.payload.routeId))return v;
   return null;
  }
  if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
- if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||excluded.has(v.payload.routeId))return null;return v;}
+ if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||!validEmergencyMode(v.payload))return null;return v;}
  if(v.action==="complaint")return Object.keys(v.payload).length===2&&["delay","communication","privacy","safety","other"].includes(v.payload.category)&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=10&&v.payload.body.length<=2000?v:null;
  if(v.action==="followup_update")return Object.keys(v.payload).length===2&&typeof v.payload.followupId==="string"&&uuid.test(v.payload.followupId)&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=1&&v.payload.body.length<=4000?v:null;
  if(v.action==="rating"){
@@ -39,7 +39,7 @@ export function parseRequest(v){
 function statusProjection(v){
  if(!v||v.guest_open!==true||typeof v.intake_open!=="boolean"||typeof v.workspace_open!=="boolean"||!Array.isArray(v.routes)||v.routes.length>40)return closed();
  const intake=v.intake_open&&v.workspace_open&&typeof v.consent_version==="string"&&v.consent_version.length>0&&typeof v.privacy_text==="string"&&v.privacy_text.trim().length>=100;
- const routes=v.routes.filter(r=>r&&typeof r.id==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(r.id)&&!excluded.has(r.id)&&typeof r.label==="string"&&Number.isSafeInteger(r.version)&&r.version>0).map(r=>({id:r.id,label:r.label,version:r.version}));
+ const routes=v.routes.filter(r=>r&&typeof r.id==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(r.id)&&typeof r.label==="string"&&Number.isSafeInteger(r.version)&&r.version>0).map(r=>({id:r.id,label:r.label,version:r.version}));
  return {intake_open:intake,workspace_open:v.workspace_open,routes:intake?routes:[],consent_version:intake?v.consent_version:null,privacy_text:intake?v.privacy_text:null};
 }
 export async function handleGuest(request,env){
