@@ -675,6 +675,26 @@ function showTracking(initial){
    const actions=el("div",undefined,"tracking-actions");actions.append(button("تحديث الاستشارة",()=>open.click(),"secondary"),button("إخفاء البيانات",hide,"secondary"));details.append(actions);
    details.append(el("p","عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية المباشرة ولا تنتظر الرد الإلكتروني.","waiting-note"));
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
+   // Read-only refresh while the chat is visible. Never replace an unsent draft or retry a write automatically.
+   const readSignature=value=>JSON.stringify([value.status,value.replyAvailable,value.ratingAvailable,value.ratingSubmitted,value.messages]);
+   const originalSignature=readSignature(d);
+   let pollDelay=60000;
+   async function pollChat(){
+    if(!stillCurrent())return;
+    try{
+     if(document.visibilityState==="visible"&&activeTrackingSection==="chat"&&!busy&&!draftPending()){
+      const latest=await api("read",{},c);
+      if(!stillCurrent())return;
+      if((short?deviceCodeFromReference(latest.reference)!==short:latest.reference!==c.reference)||!Object.hasOwn(labels,latest.status)||!Array.isArray(latest.messages)||!latest.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
+      if(!busy&&!draftPending()){
+       if(readSignature(latest)!==originalSignature){open.click();return;}
+       pollDelay=60000;
+      }
+     }
+    }catch(error){pollDelay=error?.httpStatus===429?180000:120000;}
+    if(stillCurrent())setTimeout(()=>void pollChat(),pollDelay);
+   }
+   setTimeout(()=>void pollChat(),pollDelay);
   }catch(error){selected=null;login.hidden=false;showNotice(parseDeviceCode(recovery.input.value)&&[400,403].includes(error?.httpStatus)?"لم يُعثر على جلسة صالحة لهذا الرقم في هذا المتصفح. استخدم رقم الاستعادة الكامل.":"تعذر فتح الاستشارة. تحقق من رقم المتابعة أو من جاهزية الخدمة.");}finally{busy=false;open.disabled=false;}
  });
  async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
