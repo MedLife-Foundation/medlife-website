@@ -406,3 +406,17 @@ test("unreleased supervision consent cannot reach the database or interrupt ordi
  assert.match(source,/const CARE_SUPERVISION_CONSENT_RELEASED=false;/);
  assert.match(source,/if\(CARE_SUPERVISION_CONSENT_RELEASED&&\[/);
 });
+
+// Care #331: permission must survive both gateways but fail closed without a strict boolean.
+test("reply permission is forwarded only for explicitly authorized active cases",async()=>{
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,{...env,CARE_GUEST_OPERATIONS:"approved"},async()=>Response.json(fixture))}};
+ let fixture;
+ for(const status of ["queued","assigned","in_review","needs_info","answered","closed","cancelled"]){
+  for(const flag of [true,false,undefined,"true"]){
+   fixture={reference:ref,route:"dentistry",status,messages:[],replyAvailable:flag};
+   const r=await handleGuest(request({action:"read",reference:ref,token,payload:{}}),cfg);
+   assert.equal(r.status,200);const d=await r.json();
+   assert.equal(d.replyAvailable,flag===true&&!["closed","cancelled"].includes(status));
+  }
+ }
+});
