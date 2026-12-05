@@ -33,8 +33,9 @@ function projection(v,d){
  }
  if(v.action==="supervision_read"){
   if(d.state==="none")return {state:"none"};
+  if(d.state==="available")return d.version==="tracking-supervision-v1"&&typeof d.supervisorName==="string"&&d.supervisorName.trim().length>0&&d.supervisorName.length<=200&&typeof d.notice==="string"&&d.notice.length>50&&d.notice.length<=1000&&typeof d.offerToken==="string"&&/^[0-9a-f]{64}$/.test(d.offerToken)?{state:d.state,version:d.version,supervisorName:d.supervisorName,notice:d.notice,offerToken:d.offerToken}:null;
   if(!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")return null;
-  return {state:d.state,requestId:d.requestId,supervisorName:d.supervisorName,consentVersion:d.consentVersion};
+  return {state:d.state,requestId:d.requestId,supervisorName:d.supervisorName,consentVersion:d.consentVersion,...(["intake","tracking"].includes(d.consentOrigin)?{consentOrigin:d.consentOrigin}:{})};
  }
  if(v.action==="supervision_accept"||v.action==="supervision_revoke")return d.ok===true&&d.state===(v.action==="supervision_accept"?"approved":"revoked")?{ok:true,state:d.state}:null;
  return d.ok===true?{ok:true}:null;

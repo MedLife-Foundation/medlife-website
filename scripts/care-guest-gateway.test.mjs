@@ -357,10 +357,10 @@ test("remembered device consent requires a real stored tracking credential",asyn
  const req=request(body);req.headers.set("Cookie",jar);assert.deepEqual(await(await handleGuest(req,cfg)).json(),{ok:true,state:"approved"});
 });
 
-test("patient tracking permits withdrawal only, using displayed request id",async()=>{
+test("patient tracking permits withdrawal of existing grants and no acceptance of old pending requests",async()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const block=source.slice(source.indexOf("function mountSupervisionConsent("),source.indexOf("function showTracking("));
- assert.ok(!block.includes("supervision_accept")&&block.includes("supervision_revoke"));
+ assert.ok(block.includes('d?.state==="available"')&&block.includes("supervision_revoke"));
  class Element{
   constructor(tag,value,cls){this.tag=tag;this.textContent=value??"";this.className=cls??"";this.children=[];this.listeners={};this.hidden=false;this.checked=false;this.disabled=false;}
   append(...nodes){assert.ok(nodes.every(n=>n instanceof Element));this.children.push(...nodes);}
@@ -441,4 +441,34 @@ test("device activation gives immediate visible feedback without an automatic ex
  const message=runPortalScenario(helper+"\nrememberDeviceNotice",{});
  assert.match(message({deviceStage:"cookie",httpStatus:403}),/Safari/);
  assert.match(message({httpStatus:429}),/محاولات كثيرة/);
+});
+
+test("pediatric supervision requires separate guardian and attachment consent at both gateways",()=>{
+ const consent={accepted:true,version:"intake-supervision-v1",offerToken:"b".repeat(64)};
+ const guardian={guardian_consent:"أوافق بصفتي الولي القانوني",guardian_attachments:"أوافق على إرفاق الصور الطبية"};
+ for(const parse of [parseRequest,parseWorkerRequest]){
+  for(const answers of [{},guardian,{...guardian,guardian_consent:"لا أوافق"},{...guardian,guardian_attachments:"لا أوافق"}]){
+   const request={action:"submit",reference:ref,token,payload:{routeId:"pediatrics",answers,supervisionConsent:consent}};
+   assert.equal(!!parse(request),answers===guardian);
+   delete request.payload.supervisionConsent;assert.ok(parse(request),"ordinary intake remains available without optional supervision");
+  }
+ }
+});
+
+test("legacy consent offer is case-tracking credential gated and projects only the consent notice",async()=>{
+ const offer={state:"available",version:"tracking-supervision-v1",supervisorName:"Synthetic supervisor",notice:"Synthetic explicit optional supervision consent. ".repeat(3),offerToken:"b".repeat(64)};
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,{...env,CARE_GUEST_OPERATIONS:"approved",CARE_SUPERVISION_CONSENT_RELEASE:"approved"},async(url,opts)=>{
+  const body=JSON.parse(opts.body);assert.equal(body.p_token,token);assert.ok(url.endsWith("/medlife_care_guest_supervision_consent"));
+  return Response.json(body.p_action==="supervision_read"?{...offer,unrelated:"not exposed"}:{ok:true,state:"approved"});
+ })}};
+ const read=await handleGuest(request({action:"supervision_read",reference:ref,token,payload:{}}),cfg);
+ assert.equal(read.status,200);assert.deepEqual(await read.json(),offer);
+ const payload={accepted:true,version:offer.version,offerToken:offer.offerToken};
+ for(const parse of [parseRequest,parseWorkerRequest]){
+  assert.ok(parse({action:"supervision_accept",reference:ref,token,payload}));
+  assert.equal(parse({action:"supervision_accept",reference:ref,token,payload:{...payload,accepted:false}}),null);
+  assert.equal(parse({action:"supervision_accept",reference:ref,token,payload:{...payload,offerToken:"bad"}}),null);
+ }
+ const accepted=await handleGuest(request({action:"supervision_accept",reference:ref,token,payload}),cfg);
+ assert.equal(accepted.status,200);assert.deepEqual(await accepted.json(),{ok:true,state:"approved"});
 });
