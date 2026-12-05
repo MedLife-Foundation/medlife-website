@@ -179,3 +179,14 @@
 .care-patient-portal .tracking-clarification{margin-top:10px;padding:10px;gap:8px}
 .care-patient-portal .tracking-clarification textarea{min-height:72px}
 @media(max-width:650px){.care-patient-portal .tracking-conversation{max-height:50vh}.care-patient-portal .rating-star{font-size:24px}}
+
+/* Keep the active consultation compact; never hide the emergency-care warning. */
+.care-patient-portal .shell:has(.tracking-result .tracking-status)>.hero{padding-block:14px}
+.care-patient-portal .shell:has(.tracking-result .tracking-status)>.hero h1{font-size:clamp(20px,4vw,26px);margin-block:4px}
+.care-patient-portal .shell:has(.tracking-result .tracking-status)>.hero p{font-size:13px}
+.care-patient-portal .tracking-section-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px;padding:7px;border:1px solid #dbe5ed;background:#f1f5f8;border-radius:12px}
+.care-patient-portal .tracking-section-nav button{padding:8px 6px;min-height:44px;font-size:13px;white-space:normal}
+.care-patient-portal .tracking-section-nav button[aria-pressed=true]{background:#172d47;color:#fff;border-color:#172d47}
+.care-patient-portal .tracking-pane{display:grid;gap:10px;min-width:0}
+.care-patient-portal .tracking-pane[hidden]{display:none!important}
+@media(max-width:550px){.care-patient-portal .tracking-section-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
