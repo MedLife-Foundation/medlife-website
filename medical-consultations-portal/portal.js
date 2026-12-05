@@ -505,10 +505,19 @@ function showTracking(initial){
    const medical=d.messages.filter(m=>m.role!=="patient"),hasMedical=medical.length>0,ps=patientStatus(d.status,hasMedical);
    const head=el("section",undefined,"tracking-status");head.append(el("span","حالة الاستشارة","muted"),el("h3",ps.title));if(ps.description)head.append(el("p",ps.description));
    details.append(head);if(lastActionNotice){const success=el("p",lastActionNotice,"tracking-reply-success");success.setAttribute("role","status");details.append(success);lastActionNotice="";}
-   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","رسائل الفريق الطبي"));
+   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","المحادثة الطبية"));
    if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
-   else{const latest=medical[medical.length-1],box=el("div",undefined,"tracking-medical-message");box.append(el("strong","رسالة من الفريق الطبي"));if(Number.isFinite(Date.parse(latest.created_at)))box.append(el("small",new Date(latest.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));box.append(el("p",latest.body));replies.append(box);}
-   if(d.messages.length>(hasMedical?1:0)){const history=el("details",undefined,"tracking-fold");history.append(el("summary","سجل الرسائل"));history.open=d.status==="needs_info";for(const m of d.messages){if(hasMedical&&m===medical[medical.length-1])continue;const box=el("div",undefined,"message-box");box.append(el("strong",m.role==="patient"?"أنت":"الفريق الطبي"),el("p",m.body));history.append(box);}replies.append(history);}
+   const timeline=el("div",undefined,"tracking-conversation");
+   const ordered=d.messages.map((m,i)=>({m,i})).sort((a,b)=>{const t1=Date.parse(a.m.created_at),t2=Date.parse(b.m.created_at);return Number.isFinite(t1)&&Number.isFinite(t2)?t1-t2||a.i-b.i:a.i-b.i;});
+   for(const {m} of ordered){
+    const box=el("div",undefined,"tracking-medical-message tracking-conversation-message");box.dataset.role=m.role;
+    box.append(el("strong",m.role==="patient"?"أنت":m.role==="supervisor"?"المشرف السريري":"الفريق الطبي"));
+    box.append(el("p",m.body));
+    if(Number.isFinite(Date.parse(m.created_at)))box.append(el("small",new Date(m.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));
+    timeline.append(box);
+   }
+   replies.append(timeline);
+   if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    details.append(replies);
    if(d.status==="needs_info"){
     const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("توضيحك للطبيب","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
@@ -521,7 +530,7 @@ function showTracking(initial){
     replyBox.append(el("h3","الطبيب بحاجة إلى توضيح منك"),el("p","أجب عن السؤال أعلاه. سيُضاف ردك إلى نفس الاستشارة.","muted"),reply.wrap,send,note);details.append(replyBox);
    }
    mountFollowup(details,d.followup,c,stillCurrent);
-   if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&["answered","closed"].includes(d.status)){mountPatientFeedback(details,c,stillCurrent);}
+   if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(details,c,stillCurrent);}
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
    const options=el("details",undefined,"tracking-fold tracking-options");options.append(el("summary","إدارة الطلب والخصوصية"));
    mountComplaint(options,d.complaintStatus,c,stillCurrent);
