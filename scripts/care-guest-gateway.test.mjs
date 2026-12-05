@@ -442,3 +442,15 @@ test("device activation gives immediate visible feedback without an automatic ex
  assert.match(message({deviceStage:"cookie",httpStatus:403}),/Safari/);
  assert.match(message({httpStatus:429}),/محاولات كثيرة/);
 });
+
+test("pediatric supervision requires separate guardian and attachment consent at both gateways",()=>{
+ const consent={accepted:true,version:"intake-supervision-v1",offerToken:"b".repeat(64)};
+ const guardian={guardian_consent:"أوافق بصفتي الولي القانوني",guardian_attachments:"أوافق على إرفاق الصور الطبية"};
+ for(const parse of [parseRequest,parseWorkerRequest]){
+  for(const answers of [{},guardian,{...guardian,guardian_consent:"لا أوافق"},{...guardian,guardian_attachments:"لا أوافق"}]){
+   const request={action:"submit",reference:ref,token,payload:{routeId:"pediatrics",answers,supervisionConsent:consent}};
+   assert.equal(!!parse(request),answers===guardian);
+   delete request.payload.supervisionConsent;assert.ok(parse(request),"ordinary intake remains available without optional supervision");
+  }
+ }
+});
