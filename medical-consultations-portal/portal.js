@@ -1,3 +1,5 @@
+// Keep supervision consent hidden until coordinated clinical/privacy and database release approval.
+const CARE_SUPERVISION_CONSENT_RELEASED=false;
 const $=id=>document.getElementById(id);
 const status=$("status"),content=$("content"),notice=$("notice"),tabs=$("tabs"),newBtn=$("new"),trackBtn=$("track");
 const labels={queued:"بانتظار الإسناد",assigned:"تم استلام الطلب",in_review:"قيد الدراسة",needs_info:"بانتظار معلومات إضافية",answered:"تم الرد",closed:"مغلقة",cancelled:"ملغاة"};
@@ -573,7 +575,7 @@ function showTracking(initial){
     });
     replyBox.append(el("h3","إرسال رسالة"),reply.wrap,send,note);replies.append(replyBox);
    }
-   if(["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(details,c,stillCurrent,action);
+   if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(details,c,stillCurrent,action);
    mountFollowup(details,d.followup,c,stillCurrent);
    if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(details,c,stillCurrent);}
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
