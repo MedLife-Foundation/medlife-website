@@ -72,6 +72,18 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   if(!empty||Object.keys(raw).length!==3||typeof short!=="string"||!/^\d{8}$/.test(short))return json({error:"Invalid request"},400);
   const r=json({ok:true});r.headers.set("Set-Cookie",deviceCookie(short));return r;
  }
+ // Confirm only that the exact already-authorized credential made a round trip through
+ // the browser cookie jar. This does not authorize any clinical operation or extend access.
+ // Every clinical read/write still requires authentication by the private bridge.
+ if(operation==="confirm_device"){
+  const v=parseRequest({...raw,action:"read"});
+  if(!empty||hasDevice||!v)return json({error:"Invalid request"},400);
+  if(env?.CARE_GUEST_RELEASE!=="approved"||typeof env?.CARE_GUEST_API?.fetch!=="function")return json({error:"Service unavailable"},503);
+  const expected=deviceCodeFromReference(v.reference);
+  const stored=readDeviceCredentials(request,expected);
+  if(!stored||stored.reference!==v.reference||stored.token!==v.token)return json({error:"device_cookie_missing"},403);
+  return json({ok:true,deviceCode:expected,reference:v.reference});
+ }
  let v,rememberCode=null;
  if(operation==="remember_device"){
   if(!empty||hasDevice)return json({error:"Invalid request"},400);
