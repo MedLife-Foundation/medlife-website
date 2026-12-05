@@ -21,7 +21,9 @@ function projection(v,d){
    fields.push(f);prior.set(q.key,f);
   }
   if(!prior.has("complaint"))return null;
-  return {routeId:d.routeId,version:d.version,schema:{fields}};
+  const o=d.supervisionOffer;
+  const offer=o&&o.version==="intake-supervision-v1"&&typeof o.supervisorName==="string"&&o.supervisorName.trim().length>0&&o.supervisorName.length<=200&&typeof o.notice==="string"&&o.notice.length>50&&o.notice.length<=1000&&typeof o.offerToken==="string"&&/^[0-9a-f]{64}$/.test(o.offerToken)?{version:o.version,supervisorName:o.supervisorName,notice:o.notice,offerToken:o.offerToken}:null;
+  return {routeId:d.routeId,version:d.version,schema:{fields},...(offer?{supervisionOffer:offer}:{})};
  }
  if(v.action==="submit")return d.reference===v.reference&&STATUS.has(d.status)?{reference:d.reference,status:d.status}:null;
  if(v.action==="read"){
@@ -84,7 +86,7 @@ export async function dispatch(request,env,fetcher=fetch){
   const bytes=new Uint8Array(size);let i=0;for(const x of chunks){bytes.set(x,i);i+=x.byteLength;}
   const v=parseRequest(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));if(!v)return json({error:"Invalid request"},400);
   if(v.action!=="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({error:"Service unavailable"},503);
-  if(v.action.startsWith("supervision_")&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
+  if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
   if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success)return json({error:"Try later"},429);
   const r=await fetcher(v.action.startsWith("supervision_")?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_guest_supervision_consent"):ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
   if(!r.ok)return json({error:"Request unavailable"},r.status===403?403:r.status===409?409:r.status===429?429:503);
