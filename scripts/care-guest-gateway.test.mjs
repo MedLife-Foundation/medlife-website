@@ -197,7 +197,16 @@ test("tracking displays the conversation and keeps optional controls and file sa
  assert.match(tracking,/el\("details",undefined,"tracking-fold tracking-options"\)/);
  assert.match(tracking,/mountComplaint\(options/);
  assert.match(tracking,/action\("withdraw_whatsapp"\)/);
- assert.match(tracking,/for\(const \{m\} of ordered\)/);
+ assert.match(tracking,/for\(const entry of entries\)/);
+ assert.match(tracking,/entries\.sort\(/);
+ assert.match(tracking,/Date\.parse\(f\.stored_at\|\|f\.created_at\)/);
+ assert.match(tracking,/chat-day-divider/);
+ assert.match(tracking,/chat-file-bubble/);
+ assert.match(tracking,/renderTimeline\(items\)/);
+ assert.match(tracking,/attach\.replaceChildren\(chatIcon\("attach"\)\)/);
+ assert.match(tracking,/take\.replaceChildren\(chatIcon\("camera"\)\)/);
+ assert.match(tracking,/send\.replaceChildren\(chatIcon\("send"\)\)/);
+ assert.doesNotMatch(tracking,/chat-attachment-history-row/);
  assert.match(tracking,/box\.dataset\.role=m\.role/);
  assert.match(tracking,/el\("p",m\.body\)/);
  assert.match(tracking,/d\.ratingAvailable===true&&d\.status==="closed"/);

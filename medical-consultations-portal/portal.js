@@ -576,35 +576,45 @@ function showTracking(initial){
    const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","المحادثة الطبية"));
    if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
    const timeline=el("div",undefined,"tracking-conversation");
-   const ordered=d.messages.map((m,i)=>({m,i})).sort((a,b)=>{const t1=Date.parse(a.m.created_at),t2=Date.parse(b.m.created_at);return Number.isFinite(t1)&&Number.isFinite(t2)?t1-t2||a.i-b.i:a.i-b.i;});
-   for(const {m} of ordered){
-    const box=el("div",undefined,"tracking-medical-message tracking-conversation-message");box.dataset.role=m.role;
-    box.append(el("strong",m.role==="patient"?"أنت":m.role==="supervisor"?"المشرف السريري":"الفريق الطبي"));
-    box.append(el("p",m.body));
-    if(Number.isFinite(Date.parse(m.created_at)))box.append(el("small",new Date(m.created_at).toLocaleString("en-GB",{timeZone:"Asia/Damascus",hour12:true}),"muted"));
-    timeline.append(box);
+   const dateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Damascus",day:"2-digit",month:"2-digit",year:"numeric"});
+   const timeFormat=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Damascus",hour:"numeric",minute:"2-digit",hour12:true});
+   function chatIcon(name){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");const paths={attach:"M21 11.5l-9.2 9.2a6 6 0 0 1-8.5-8.5l10-10a4 4 0 0 1 5.7 5.7l-10 10a2 2 0 0 1-2.8-2.8l9.3-9.3",camera:"M3 7h4l2-3h6l2 3h4v13H3z|M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",send:"M22 2 2 9l9 4 4 9 7-20Z|M22 2 11 13",image:"M3 3h18v18H3z|M3 16l5-5 5 5 3-3 5 5|M15 8h.01"};for(const d of paths[name].split("|")){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);svg.append(p);}return svg;}
+   let lastRendered="";
+   function renderTimeline(items){
+    const signature=JSON.stringify(items);if(signature===lastRendered)return;lastRendered=signature;
+    const nearBottom=timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight<80,previousScroll=timeline.scrollTop;
+    const entries=d.messages.map((m,i)=>({kind:"message",m,i,time:Date.parse(m.created_at)}));
+    if(Array.isArray(items))for(const [i,f] of items.entries())entries.push({kind:"file",f,i,time:Date.parse(f.stored_at||f.created_at)});
+    entries.sort((a,b)=>(Number.isFinite(a.time)?a.time:Number.NEGATIVE_INFINITY)-(Number.isFinite(b.time)?b.time:Number.NEGATIVE_INFINITY)||a.i-b.i);
+    timeline.replaceChildren();let lastDay=null;
+    const states={pending:"قيد التحقق",clean:"تم الاستلام",unscanned:"تم الاستلام",rejected:"لم يُقبل الملف",incomplete:"لم يكتمل الرفع"};
+    for(const entry of entries){
+     const dated=Number.isFinite(entry.time),day=dated?dateFormat.format(entry.time):"مرفقات أو رسائل بلا توقيت مسجل";
+     if(day!==lastDay){const separator=el("div",day,"chat-day-divider");timeline.append(separator);lastDay=day;}
+     const box=el("div",undefined,"tracking-medical-message tracking-conversation-message");
+     if(entry.kind==="message"){const m=entry.m;box.dataset.role=m.role;box.append(el("strong",m.role==="patient"?"أنت":m.role==="supervisor"?"المشرف السريري":"الفريق الطبي"),el("p",m.body));}
+     else{const f=entry.f;box.dataset.role="patient";box.dataset.fileState=f.state;box.classList.add("chat-file-bubble");const row=el("div",undefined,"chat-file-content"),copy=el("div");row.append(chatIcon("image"));copy.append(el("strong","صورة طبية "+(entry.i+1)),el("span",states[f.state]??"غير متاح","chat-file-state"));row.append(copy);box.append(row);}
+     if(dated){const stamp=el("small",timeFormat.format(entry.time),"muted");stamp.dir="ltr";box.append(stamp);}timeline.append(box);
+    }
+    if(nearBottom)timeline.scrollTop=timeline.scrollHeight;else timeline.scrollTop=previousScroll;
    }
+   renderTimeline([]);
    timeline.tabIndex=0;timeline.setAttribute("aria-label","سجل المحادثة الطبية");replies.append(timeline);
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    chatPane.append(replies);
    const canUpload=["queued","assigned","in_review","needs_info","answered"].includes(d.status);
    const canReply=d.status==="needs_info"||(d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status));
-   const chatFiles=el("section",undefined,"chat-attachment-history");chatFiles.hidden=true;chatFiles.setAttribute("aria-label","المرفقات المسجلة في الاستشارة");replies.append(chatFiles);
    let attachmentController=null,knownFiles=null,updatePicker=()=>{},draftPending=()=>false;
-   function onFiles(items){
-    knownFiles=items;chatFiles.replaceChildren();chatFiles.hidden=!items?.length;
-    if(items?.length){chatFiles.append(el("strong","المرفقات المسجلة في الاستشارة"));const names={pending:"قيد التحقق",clean:"تم الاستلام",unscanned:"تم الاستلام",rejected:"لم يُقبل الملف",incomplete:"لم يكتمل الرفع"};for(const [i,f] of items.entries()){const line=el("div",undefined,"chat-attachment-history-row");line.append(el("span","صورة طبية "+(i+1)),el("small",names[f.state]??"غير متاح"));chatFiles.append(line);}}
-    updatePicker();
-   }
+   function onFiles(items){knownFiles=items;if(items!==null)renderTimeline(items);updatePicker();}
    if(canReply||canUpload){
     const replyBox=el("section",undefined,"form-section tracking-clarification tracking-composer chat-inline-composer"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
-    reply.input.rows=2;reply.input.placeholder="اكتب رسالتك هنا...";reply.wrap.hidden=!canReply;
+    reply.input.rows=1;reply.input.placeholder="اكتب رسالتك هنا...";reply.wrap.hidden=!canReply;
     const bar=el("div",undefined,"chat-compose-bar"),previews=el("div",undefined,"chat-selection"),hint=el("p","", "muted chat-upload-hint");
     previews.hidden=true;hint.setAttribute("role","status");let chosen=[],sending=false;
     const input=el("input"),camera=el("input");for(const picker of [input,camera]){picker.type="file";picker.accept="image/jpeg,image/png,image/webp";picker.hidden=true;picker.setAttribute("aria-label","اختيار صورة طبية");}input.multiple=true;camera.setAttribute("capture","environment");
     const attach=button("إرفاق صور",()=>{if(!busy&&!sending&&canUpload&&knownFiles!==null)input.click();},"secondary chat-attach-button");
     const take=button("الكاميرا",()=>{if(!busy&&!sending&&canUpload&&knownFiles!==null)camera.click();},"secondary chat-attach-button");
-    attach.setAttribute("aria-label","إرفاق صور طبية");take.setAttribute("aria-label","التقاط صورة طبية");
+    attach.setAttribute("aria-label","إرفاق صور طبية");take.setAttribute("aria-label","التقاط صورة طبية");attach.title="إرفاق صور طبية";take.title="التقاط صورة طبية";attach.replaceChildren(chatIcon("attach"));take.replaceChildren(chatIcon("camera"));
     const key=f=>JSON.stringify([f.name,f.size,f.type,f.lastModified]);
     function redraw(){
      previews.replaceChildren();previews.hidden=!chosen.length;
@@ -638,7 +648,7 @@ function showTracking(initial){
      else if(uploaded){note.textContent="تم استلام الصور وإضافتها إلى المرفقات.";updatePicker();}
     });
     updatePicker=()=>{const remaining=knownFiles===null?null:Math.max(0,5-knownFiles.length-chosen.length);attach.disabled=take.disabled=!canUpload||sending||busy||remaining===null||remaining===0;attach.hidden=take.hidden=!canUpload;send.disabled=sending||busy||(!(canReply&&reply.input.value.trim())&&!chosen.length);reply.input.disabled=sending;hint.textContent=!canUpload?"":remaining===null?"جارٍ التحقق من المرفقات أو تعذر تحميلها.":remaining===0?"تم بلوغ حد الصور المتاحة.":"يمكن إضافة "+remaining+" صور — JPG / PNG / WEBP، حتى 10 MB للصورة. لا ترسل صوراً حميمة أو صوراً لأشخاص آخرين.";};
-    reply.input.addEventListener("input",updatePicker);draftPending=()=>!!reply.input.value.trim()||chosen.length>0||sending;
+    send.classList.add("chat-send-icon");send.setAttribute("aria-label","إرسال الرسالة أو الصور");send.title="إرسال";send.replaceChildren(chatIcon("send"));reply.input.addEventListener("input",updatePicker);draftPending=()=>!!reply.input.value.trim()||chosen.length>0||sending;
     bar.append(attach,take,reply.wrap,send);replyBox.append(input,camera,previews,bar,hint,note);replies.append(replyBox);updatePicker();
    }
    if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(privacyPane,c,stillCurrent,action);
@@ -688,7 +698,7 @@ function showTracking(initial){
       if((short?deviceCodeFromReference(latest.reference)!==short:latest.reference!==c.reference)||!Object.hasOwn(labels,latest.status)||!Array.isArray(latest.messages)||!latest.messages.every(m=>typeof m.body==="string"&&["patient","provider","supervisor"].includes(m.role)))throw Error("Invalid");
       if(!busy&&!draftPending()){
        if(readSignature(latest)!==originalSignature){open.click();return;}
-       pollDelay=60000;
+       if(attachmentController)await attachmentController.refresh();pollDelay=60000;
       }
      }
     }catch(error){pollDelay=error?.httpStatus===429?180000:120000;}
