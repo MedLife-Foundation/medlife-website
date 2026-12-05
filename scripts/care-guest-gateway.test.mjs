@@ -190,14 +190,18 @@ test("tracking shows plain-language case status without claiming a completed spe
  assert.equal(patientStatus("answered",true).title,"تم الرد على استشارتك");
  assert.match(patientStatus("needs_info",true).description,/المعلومات المطلوبة/);
 });
-test("tracking prioritizes team messages and keeps optional controls and file safety information accessible",()=>{
+test("tracking displays the conversation and keeps optional controls and file safety information accessible",()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
  assert.ok(tracking.indexOf("details.append(replies)")<tracking.indexOf("mountTrackingAttachments(files"));
  assert.match(tracking,/el\("details",undefined,"tracking-fold tracking-options"\)/);
  assert.match(tracking,/mountComplaint\(options/);
  assert.match(tracking,/action\("withdraw_whatsapp"\)/);
- assert.match(tracking,/latest\.body/);
+ assert.match(tracking,/for\(const \{m\} of ordered\)/);
+ assert.match(tracking,/box\.dataset\.role=m\.role/);
+ assert.match(tracking,/el\("p",m\.body\)/);
+ assert.match(tracking,/d\.ratingAvailable===true&&d\.status==="closed"/);
+ assert.doesNotMatch(tracking,/latest\.body/);
  const attachments=source.slice(source.indexOf("function mountTrackingAttachments("),source.indexOf("function renderPrivacyNotice("));
  assert.match(attachments,/unscanned:"تم الاستلام"/);
  assert.match(attachments,/بعض الملفات لم تخضع لفحص مضاد الفيروسات بعد/);
