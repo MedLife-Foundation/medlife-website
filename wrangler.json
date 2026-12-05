@@ -2,7 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "medlife-website",
   "compatibility_date": "2026-08-25",
-  "compatibility_flags": ["fetch_redirect_error"],
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ],
   "pages_build_output_dir": ".",
   "ai": {
     "binding": "AI"
@@ -37,7 +39,8 @@
   "env": {
     "production": {
       "vars": {
-        "CARE_GUEST_RELEASE": "approved"
+        "CARE_GUEST_RELEASE": "approved",
+        "CARE_SUPERVISION_CONSENT_RELEASE": "approved"
       },
       "ai": {
         "binding": "AI"
