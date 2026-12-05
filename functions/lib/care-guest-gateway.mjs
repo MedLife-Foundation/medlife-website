@@ -27,7 +27,8 @@ export function parseRequest(v){
   return null;
  }
  if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
- if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||!validEmergencyMode(v.payload))return null;return v;}
+ if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||!validEmergencyMode(v.payload))return null;
+ const o=v.payload.supervisionConsent;if(Object.hasOwn(v.payload,"supervisionConsent")&&(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).length!==3||o.accepted!==true||o.version!=="intake-supervision-v1"||typeof o.offerToken!=="string"||!token.test(o.offerToken)||v.payload.routeId==="pediatrics"))return null;return v;}
  if(v.action==="supervision_accept")return Object.keys(v.payload).length===2&&typeof v.payload.requestId==="string"&&uuid.test(v.payload.requestId)&&v.payload.consentVersion==="supervision-v1"?v:null;
  if(v.action==="supervision_revoke")return Object.keys(v.payload).length===1&&typeof v.payload.requestId==="string"&&uuid.test(v.payload.requestId)?v:null;
  if(v.action==="complaint")return Object.keys(v.payload).length===2&&["delay","communication","privacy","safety","other"].includes(v.payload.category)&&typeof v.payload.body==="string"&&v.payload.body.trim().length>=10&&v.payload.body.length<=2000?v:null;
@@ -101,7 +102,7 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   v=parseRequest({action:operation==="verify_device"?"read":operation,payload:raw.payload,...credentials});
  }else{v=parseRequest(raw);}
  if(!v)return json({error:"Invalid request"},400);
- if(v.action.startsWith("supervision_")&&env?.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
+ if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env?.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
  // The isolated service performs both rate limiting and database authentication.
  if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
  if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
