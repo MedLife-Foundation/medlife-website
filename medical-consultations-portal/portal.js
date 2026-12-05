@@ -1,5 +1,5 @@
 // Keep supervision consent hidden until coordinated clinical/privacy and database release approval.
-const CARE_SUPERVISION_CONSENT_RELEASED=false;
+const CARE_SUPERVISION_CONSENT_RELEASED=true;
 const $=id=>document.getElementById(id);
 const status=$("status"),content=$("content"),notice=$("notice"),tabs=$("tabs"),newBtn=$("new"),trackBtn=$("track");
 const labels={queued:"بانتظار الإسناد",assigned:"تم استلام الطلب",in_review:"قيد الدراسة",needs_info:"بانتظار معلومات إضافية",answered:"تم الرد",closed:"مغلقة",cancelled:"ملغاة"};

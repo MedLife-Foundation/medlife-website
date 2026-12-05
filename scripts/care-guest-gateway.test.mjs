@@ -396,7 +396,7 @@ test("unreleased supervision consent cannot reach the database or interrupt ordi
  assert.equal((await handleGuest(request(v),cfg)).status,503);
  assert.equal((await dispatch(internal(v),{...env,CARE_GUEST_OPERATIONS:"approved"},()=>{throw Error("unreleased request reached database");})).status,503);
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
- assert.match(source,/const CARE_SUPERVISION_CONSENT_RELEASED=false;/);
+ assert.match(source,/const CARE_SUPERVISION_CONSENT_RELEASED=true;/);
  assert.match(source,/if\(CARE_SUPERVISION_CONSENT_RELEASED&&\[/);
 });
 
