@@ -273,3 +273,5 @@
 .care-patient-portal .chat-compose-bar .chat-send-icon svg{transform:scaleX(-1)}
 .care-patient-portal .chat-upload-hint{font-size:10px;line-height:1.6;margin:0 5px}
 @media(max-width:550px){.care-patient-portal .tracking-replies{padding:8px}.care-patient-portal .tracking-conversation{max-height:52vh;padding:8px}.care-patient-portal .chat-compose-bar{gap:2px}.care-patient-portal .chat-inline-composer{padding:5px}.care-patient-portal .chat-compose-bar button{flex-basis:40px;width:40px;min-height:44px;padding:9px}.care-patient-portal .tracking-conversation-message{max-width:92%}}
+
+.care-patient-portal .residence-country{display:grid;gap:6px;min-width:0}.care-patient-portal .residence-country label{display:grid;gap:5px}.care-patient-portal .residence-country input[type=search]{min-height:40px;font-size:14px}.care-patient-portal .identity-grid .field[hidden]{display:none!important}
