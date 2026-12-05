@@ -86,7 +86,7 @@ test("patient questionnaire fallback preserves approved schema and security boun
  const form={routeId:route.id,version:4,schema:{fields:[{key:"complaint",label:"Complaint",required:true},{key:"duration",label:"Duration",required:false,type:"single",options:["short","long"]},{key:"detail",label:"Details",required:false,showIf:{key:"duration",equals:"long"}}]}};
  for(const scenario of ["normal","fallback","rate","deny","bad"]){
   const calls=[];let opened=false;
-  const context={route,AbortController,setTimeout,clearTimeout,epoch:0,
+  const context={CARE_SUPERVISION_CONSENT_RELEASED:false,route,AbortController,setTimeout,clearTimeout,epoch:0,
    reset(){},activeTab(){},el(){},button(){},showRoutes(){},
    content:{append(){},replaceChildren(){}},renderIntake(){opened=true;},
    fetch:async(url,opts)=>{
@@ -106,7 +106,7 @@ test("approved questionnaire snapshot opens instantly only for a verified exact 
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const validate=source.slice(source.indexOf("function validateQuestionFields("),source.indexOf("function showNotice("));
  const loader=source.slice(source.indexOf("async function readQuestionnaire("),source.indexOf("const allowedAttachmentTypes"));
- const context={AbortController,setTimeout,clearTimeout,epoch:0,service:null,route:null,
+ const context={CARE_SUPERVISION_CONSENT_RELEASED:false,AbortController,setTimeout,clearTimeout,epoch:0,service:null,route:null,
   reset(){},activeTab(){},el(){},button(){},showRoutes(){},
   content:{append(){},replaceChildren(){}},renderIntake(){throw Error("Unexpected render");},
   fetch:async()=>{throw Error("Unexpected network");}};
@@ -357,10 +357,10 @@ test("remembered device consent requires a real stored tracking credential",asyn
  const req=request(body);req.headers.set("Cookie",jar);assert.deepEqual(await(await handleGuest(req,cfg)).json(),{ok:true,state:"approved"});
 });
 
-test("public supervision consent controls require opt-in and use the displayed request id",async()=>{
+test("patient tracking permits withdrawal only, using displayed request id",async()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const block=source.slice(source.indexOf("function mountSupervisionConsent("),source.indexOf("function showTracking("));
- assert.ok(block.includes("supervision_accept")&&block.includes("supervision_revoke"));
+ assert.ok(!block.includes("supervision_accept")&&block.includes("supervision_revoke"));
  class Element{
   constructor(tag,value,cls){this.tag=tag;this.textContent=value??"";this.className=cls??"";this.children=[];this.listeners={};this.hidden=false;this.checked=false;this.disabled=false;}
   append(...nodes){assert.ok(nodes.every(n=>n instanceof Element));this.children.push(...nodes);}
@@ -383,17 +383,10 @@ test("public supervision consent controls require opt-in and use the displayed r
   const panel=parent.children[0];assert.equal(panel.hidden,state==="none");
   if(state==="none"){assert.equal(panel.children.length,0);continue;}
   const accept=find(panel,n=>n.tag==="button"&&n.textContent==="أوافق على المتابعة");
-  if(state==="pending"){
-   const input=find(panel,n=>n.tag==="input");
-   assert.ok(input&&accept);assert.equal(accept.disabled,true);
-   await accept.click();assert.equal(calls.length,0);
-   input.checked=true;input.listeners.change();assert.equal(accept.disabled,false);
-   await accept.click();assert.deepEqual(calls,[{action:"supervision_accept",payload:{requestId,consentVersion:"supervision-v1"}}]);
-  }else{
-   assert.equal(accept,undefined);
-   const revoke=find(panel,n=>n.tag==="button"&&n.textContent==="سحب الموافقة");
-   assert.ok(revoke);await revoke.click();assert.deepEqual(calls,[{action:"supervision_revoke",payload:{requestId}}]);
-  }
+  assert.equal(accept,undefined);
+  assert.equal(find(panel,n=>n.tag==="input"),undefined);
+  const revoke=find(panel,n=>n.tag==="button"&&n.textContent==="سحب الموافقة");
+  assert.ok(revoke);await revoke.click();assert.deepEqual(calls,[{action:"supervision_revoke",payload:{requestId}}]);
  }
 });
 
