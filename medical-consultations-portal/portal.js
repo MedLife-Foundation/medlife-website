@@ -520,23 +520,11 @@ function mountSupervisionConsent(parent,credentials,stillCurrent,saveAction){
    if(d?.state==="none")return;
    if(!d||!["pending","approved","restricted"].includes(d.state)||typeof d.requestId!=="string"||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(d.requestId)||typeof d.supervisorName!=="string"||!d.supervisorName.trim()||d.supervisorName.length>200||d.consentVersion!=="supervision-v1")throw Error("Invalid");
    panel.hidden=false;
-   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","يمكنك السماح لهذا المشرف بمراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لهذه الاستشارة لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
+   panel.append(el("h3","المتابعة من المشرف السريري العام"),el("p","المشرف: "+d.supervisorName),el("p","الموافقة المسجّلة عند إرسال الاستشارة تخص مراجعة القصة المرضية والصور والتقارير المصورة والردود الطبية لأغراض الإشراف والمتابعة حتى إغلاقها أو سحب موافقتك. لا يغيّر التفويض إسناد الحالة أو اختصاص الطبيب."));
    const note=el("p",undefined,"muted");note.setAttribute("role","status");
-   let accepting=false;
-   if(d.state==="pending"){
-    const consent=check("أوافق طوعاً على اطلاع هذا المشرف المحدد على هذه الاستشارة للغرض الموضح أعلاه.");
-    const accept=button("أوافق على المتابعة",async()=>{
-     if(accepting||busy||!stillCurrent()||!consent.input.checked)return;
-     accepting=true;accept.disabled=true;consent.input.disabled=true;
-     const saved=await saveAction("supervision_accept",{requestId:d.requestId,consentVersion:d.consentVersion},note);
-     if(!saved&&stillCurrent()){accepting=false;consent.input.disabled=false;accept.disabled=!consent.input.checked;}
-    });
-    accept.disabled=true;
-    consent.input.addEventListener("change",()=>{accept.disabled=!consent.input.checked||accepting;});
-    panel.append(consent.wrap,el("p","رفض الطلب لا يؤثر على حقك في الاستشارة العادية.","muted"),accept);
-   }else panel.append(el("p",d.state==="approved"?"تم تسجيل الموافقة. يمكنك سحبها في أي وقت.":"التفويض غير متاح حالياً."));
-   const revoke=button(d.state==="pending"?"رفض الطلب":"سحب الموافقة",async()=>{
-    if(busy||accepting||!stillCurrent()||!confirm("تأكيد رفض الطلب أو سحب موافقتك على المتابعة؟"))return;
+   panel.append(el("p",d.state==="approved"?"تم تسجيل موافقتك عند تقديم الاستشارة. يمكنك سحبها في أي وقت.":"الموافقة غير فعالة حالياً."));
+   const revoke=button("سحب الموافقة",async()=>{
+    if(busy||!stillCurrent()||!confirm("تأكيد سحب موافقتك على المتابعة الإشرافية؟"))return;
     revoke.disabled=true;const saved=await saveAction("supervision_revoke",{requestId:d.requestId},note);
     if(!saved&&stillCurrent())revoke.disabled=false;
    },"secondary");
