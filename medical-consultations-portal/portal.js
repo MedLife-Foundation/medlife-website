@@ -519,15 +519,15 @@ function showTracking(initial){
    replies.append(timeline);
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
    details.append(replies);
-   if(d.status==="needs_info"){
-    const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("توضيحك للطبيب","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
-    reply.input.rows=4;reply.input.placeholder="اكتب الإجابة عن سؤال الطبيب هنا...";
-    const send=button("إرسال التوضيح للطبيب",async()=>{if(busy||!stillCurrent())return;const body=reply.input.value.trim();if(!body){note.textContent="يرجى كتابة التوضيح قبل الإرسال.";reply.input.focus();return;}
-     send.disabled=true;reply.input.disabled=true;send.textContent="جارٍ إرسال التوضيح...";
+   if(d.status==="needs_info"|| (d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status))){
+    const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
+    reply.input.rows=4;reply.input.placeholder="اكتب رسالتك هنا...";
+    const send=button("إرسال الرسالة",async()=>{if(busy||!stillCurrent())return;const body=reply.input.value.trim();if(!body){note.textContent="يرجى كتابة الرسالة قبل الإرسال.";reply.input.focus();return;}
+     send.disabled=true;reply.input.disabled=true;send.textContent="جارٍ إرسال الرسالة...";
      const saved=await action("reply",{body},note);
-     if(!saved&&stillCurrent()){reply.input.disabled=false;send.disabled=false;send.textContent="إرسال التوضيح للطبيب";}
+     if(!saved&&stillCurrent()){reply.input.disabled=false;send.disabled=false;send.textContent="إرسال الرسالة";}
     });
-    replyBox.append(el("h3","الطبيب بحاجة إلى توضيح منك"),el("p","أجب عن السؤال أعلاه. سيُضاف ردك إلى نفس الاستشارة.","muted"),reply.wrap,send,note);details.append(replyBox);
+    replyBox.append(el("h3","إرسال رسالة"),reply.wrap,send,note);replies.append(replyBox);
    }
    mountFollowup(details,d.followup,c,stillCurrent);
    if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(details,c,stillCurrent);}
