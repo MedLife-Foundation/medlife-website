@@ -542,10 +542,10 @@ function showTracking(initial){
  if(busy)return;reset();if(!service?.workspace_open)return;activeTab("track");
  const recovery=field("رقم المتابعة","text",40);recovery.input.placeholder="أدخل رقم المتابعة";recovery.input.inputMode="numeric";
  recovery.input.dir="ltr";recovery.input.value=initial?.recoveryCode?formatRecoveryCode(initial.recoveryCode):"";
- const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="";
+ const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="",activeTrackingSection="chat",previousTrackingStatus=null;
  const fileNote=el("p",undefined,"muted");fileNote.setAttribute("role","status");
  recovery.input.addEventListener("input",()=>{fileNote.textContent="";});
- function hide(){if(busy)return;selected=null;lastActionNotice="";recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
+ function hide(){if(busy)return;selected=null;lastActionNotice="";activeTrackingSection="chat";previousTrackingStatus=null;recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
  const open=button("عرض الاستشارة",async()=>{
   if(busy)return;if(!recovery.input.value.trim()){fileNote.textContent="يرجى إدخال رقم المتابعة.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
   try{const short=parseDeviceCode(recovery.input.value),c=short?{deviceCode:short}:await recoveryCredentials(recovery.input.value);
@@ -555,6 +555,8 @@ function showTracking(initial){
    const medical=d.messages.filter(m=>m.role!=="patient"),hasMedical=medical.length>0,ps=patientStatus(d.status,hasMedical);
    const head=el("section",undefined,"tracking-status");head.append(el("span","حالة الاستشارة","muted"),el("h3",ps.title));if(ps.description)head.append(el("p",ps.description));
    details.append(head);if(lastActionNotice){const success=el("p",lastActionNotice,"tracking-reply-success");success.setAttribute("role","status");details.append(success);lastActionNotice="";}
+   const nav=el("nav",undefined,"tracking-section-nav");nav.setAttribute("aria-label","أقسام استشارتك الطبية");details.append(nav);
+   const chatPane=el("div",undefined,"tracking-pane"),filesPane=el("div",undefined,"tracking-pane"),followPane=el("div",undefined,"tracking-pane"),ratingPane=el("div",undefined,"tracking-pane"),privacyPane=el("div",undefined,"tracking-pane");
    const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","المحادثة الطبية"));
    if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
    const timeline=el("div",undefined,"tracking-conversation");
@@ -568,7 +570,7 @@ function showTracking(initial){
    }
    timeline.tabIndex=0;timeline.setAttribute("aria-label","سجل المحادثة الطبية");replies.append(timeline);
    if(d.status==="closed")replies.append(el("p","تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.","muted"));
-   details.append(replies);
+   chatPane.append(replies);
    if(d.status==="needs_info"|| (d.replyAvailable===true&&["queued","assigned","in_review","answered"].includes(d.status))){
     const replyBox=el("section",undefined,"form-section tracking-clarification"),reply=field("رسالتك للفريق الطبي","textarea",12000),note=el("p",undefined,"muted");note.setAttribute("role","status");
     reply.input.rows=4;reply.input.placeholder="اكتب رسالتك هنا...";
@@ -579,13 +581,13 @@ function showTracking(initial){
     });
     replyBox.append(el("h3","إرسال رسالة"),reply.wrap,send,note);replies.append(replyBox);
    }
-   if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(details,c,stillCurrent,action);
-   mountFollowup(details,d.followup,c,stillCurrent);
-   if(d.ratingSubmitted===true){details.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(details,c,stillCurrent);}
-   const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));details.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
+   if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(privacyPane,c,stillCurrent,action);
+   mountFollowup(followPane,d.followup,c,stillCurrent);
+   if(d.ratingSubmitted===true){ratingPane.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(ratingPane,c,stillCurrent);}
+   const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));files.open=true;filesPane.append(files);mountTrackingAttachments(files,c,d.status,stillCurrent);
    const options=el("details",undefined,"tracking-fold tracking-options");options.append(el("summary","إدارة الطلب والخصوصية"));
    mountComplaint(options,d.complaintStatus,c,stillCurrent);
-   const devicePanel=el("section",undefined,"form-section device-remember");details.append(devicePanel);
+   const devicePanel=el("section",undefined,"form-section device-remember");privacyPane.append(devicePanel);
    function renderRemembered(saved){
     const formatted=formatDeviceCode(saved),code=el("code",formatted),state=el("p","تم التحقق من تذكّر الجهاز. استخدم الرقم المختصر على نفس المتصفح ونفس عنوان الموقع.","muted");code.dir="ltr";state.setAttribute("role","status");
     const copy=button("نسخ الرقم المختصر",async()=>{try{await navigator.clipboard.writeText(formatted);state.textContent="تم نسخ الرقم المختصر.";}catch{const range=document.createRange();range.selectNodeContents(code);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);state.textContent="انسخ الرقم المحدد.";}},"secondary");
@@ -599,7 +601,17 @@ function showTracking(initial){
     devicePanel.append(remember,state);
    }
    if(["queued","assigned","in_review","needs_info"].includes(d.status))options.append(button("إلغاء الطلب",()=>{if(confirm("هل تريد إلغاء الاستشارة؟"))action("cancel");},"secondary"));
-   options.append(button("إيقاف التواصل عبر واتساب (إن كنت وافقت عليه)",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));details.append(options);
+   options.append(button("إيقاف التواصل عبر واتساب (إن كنت وافقت عليه)",()=>{if(confirm("تأكيد إلغاء موافقة واتساب لهذا الطلب؟"))action("withdraw_whatsapp");},"secondary"));privacyPane.append(options);
+   const panes=[["chat","المحادثة",chatPane],["files","المرفقات",filesPane],["followup","المتابعة",followPane],["rating","تقييم الخدمة",ratingPane],["privacy","الخصوصية",privacyPane]].filter(([, ,pane])=>pane.childElementCount>0);
+   const tabs=new Map();
+   function selectTrackingSection(key){
+    if(!tabs.has(key))key="chat";activeTrackingSection=key;
+    for(const [id,,pane] of panes){pane.hidden=id!==key;tabs.get(id).setAttribute("aria-pressed",String(id===key));}
+    if(key==="chat")requestAnimationFrame(()=>{if(stillCurrent()&&!chatPane.hidden)timeline.scrollTop=timeline.scrollHeight;});
+   }
+   for(const [key,label,pane] of panes){const tab=button(label,()=>selectTrackingSection(key),"secondary");tabs.set(key,tab);nav.append(tab);details.append(pane);}
+   if(d.status==="closed"&&previousTrackingStatus!=="closed"&&d.ratingAvailable===true&&d.ratingSubmitted!==true)activeTrackingSection="rating";
+   previousTrackingStatus=d.status;selectTrackingSection(activeTrackingSection);
    const actions=el("div",undefined,"tracking-actions");actions.append(button("تحديث الاستشارة",()=>open.click(),"secondary"),button("إخفاء البيانات",hide,"secondary"));details.append(actions);
    details.append(el("p","عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية المباشرة ولا تنتظر الرد الإلكتروني.","waiting-note"));
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
