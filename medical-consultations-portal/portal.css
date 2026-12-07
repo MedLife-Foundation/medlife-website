@@ -275,3 +275,23 @@
 @media(max-width:550px){.care-patient-portal .tracking-replies{padding:8px}.care-patient-portal .tracking-conversation{max-height:52vh;padding:8px}.care-patient-portal .chat-compose-bar{gap:2px}.care-patient-portal .chat-inline-composer{padding:5px}.care-patient-portal .chat-compose-bar button{flex-basis:40px;width:40px;min-height:44px;padding:9px}.care-patient-portal .tracking-conversation-message{max-width:92%}}
 
 .care-patient-portal .residence-country{display:grid;gap:6px;min-width:0}.care-patient-portal .residence-country label{display:grid;gap:5px}.care-patient-portal .residence-country input[type=search]{min-height:40px;font-size:14px}.care-patient-portal .identity-grid .field[hidden]{display:none!important}
+
+
+/* Persistent patient reply dock. Only the visible conversation owns the dock. */
+.care-patient-portal .chat-composer-title{font-size:13px;font-weight:800;line-height:1.4;color:#172d47;margin:0 4px 3px}
+.care-patient-portal .chat-compose-bar .chat-send-icon{display:flex;justify-content:center;align-items:center;gap:4px;width:auto;flex:0 0 auto;border-radius:12px;padding:8px 10px}
+.care-patient-portal .chat-send-label{font-size:12px;font-weight:800}
+.care-patient-portal .chat-compose-bar .chat-send-icon:disabled{opacity:.55}
+@media(max-width:650px){
+ .care-patient-portal:has(.tracking-pane:not([hidden]) .chat-inline-composer){padding-bottom:min(48dvh,340px)}
+ .care-patient-portal .tracking-pane:not([hidden]) .chat-inline-composer{position:fixed;inset-inline:8px;bottom:0;bottom:env(safe-area-inset-bottom,0px);z-index:30;margin:0;padding:9px 10px;max-height:min(45dvh,320px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -6px 24px #12203a22;border-radius:16px 16px 0 0;border-color:#cedce8;background:#fff}
+ .care-patient-portal .tracking-pane:has(.chat-inline-composer) .tracking-conversation{max-height:min(34dvh,340px);min-height:96px;overscroll-behavior:auto}
+ .care-patient-portal .chat-compose-bar{display:grid;grid-template-columns:40px 40px minmax(0,1fr) auto;gap:5px;align-items:center}
+ .care-patient-portal .chat-compose-bar .field{width:100%;min-width:0}
+ .care-patient-portal .chat-compose-bar textarea{width:100%;box-sizing:border-box;min-height:44px;max-height:90px;padding:9px 10px}
+ .care-patient-portal .chat-compose-bar .chat-send-icon{min-height:44px;min-width:58px;padding:7px 8px}
+ .care-patient-portal .chat-compose-bar .chat-send-icon svg{width:17px;height:17px}
+ .care-patient-portal .chat-upload-hint{font-size:10px}
+ .care-patient-portal .chat-selection{max-height:110px;overflow-y:auto}
+}
+@media(max-width:380px){.care-patient-portal .chat-compose-bar{grid-template-columns:36px 36px minmax(0,1fr) auto;gap:3px}.care-patient-portal .chat-compose-bar .chat-attach-button{width:36px;padding:7px}.care-patient-portal .chat-compose-bar .chat-send-icon{padding-inline:6px;min-width:54px}}
