@@ -608,7 +608,7 @@ function showTracking(initial){
  const details=el("div",undefined,"tracking-result"),login=el("div",undefined,"tracking-login");let selected=null,lastActionNotice="",activeTrackingSection="chat",previousTrackingStatus=null;
  const fileNote=el("p",undefined,"muted");fileNote.setAttribute("role","status");
  recovery.input.addEventListener("input",()=>{fileNote.textContent="";});
- function hide(){if(busy)return;selected=null;lastActionNotice="";activeTrackingSection="chat";previousTrackingStatus=null;recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;showNotice("");recovery.input.focus();}
+ function hide(){if(busy)return;selected=null;lastActionNotice="";activeTrackingSection="chat";previousTrackingStatus=null;recovery.input.value="";fileNote.textContent="";details.replaceChildren();login.hidden=false;renderSaved();showNotice("");recovery.input.focus();}
  const open=button("عرض الاستشارة",async()=>{
   if(busy)return;if(!recovery.input.value.trim()){fileNote.textContent="يرجى إدخال رقم المتابعة.";return;}busy=true;open.disabled=true;selected=null;details.replaceChildren();showNotice("جارٍ التحقق...");
   try{const short=parseDeviceCode(recovery.input.value),c=short?{deviceCode:short}:await recoveryCredentials(recovery.input.value);
