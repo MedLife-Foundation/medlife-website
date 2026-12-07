@@ -515,6 +515,9 @@ function renderIntake(route,q){
  if(child){guardConsent.wrap.addEventListener("change",refreshSafety);byKey.get("guardian_attachments").wrap.addEventListener("change",refreshSafety);}
  mode.input.addEventListener("change",()=>{urgentCare.input.checked=false;refreshSafety();});urgentCare.input.addEventListener("change",refreshSafety);refreshSafety();
 }
+const interimPrefixes=["إرشاد طبي عام مؤقت من المشرف السريري العام، وليس استشارة اختصاصية أو بديلاً عن الفحص المباشر. يبقى طلبكم قيد المتابعة مع طبيب الاختصاص. عند وجود أعراض عاجلة أو تدهور الحالة اطلبوا الرعاية الطبية المباشرة دون انتظار الرد الإلكتروني:","متابعة مؤقتة من المشرف السريري العام أثناء انتظار رد الطبيب المسند إليه الطلب:","إرشاد طبي مؤقت من الإشراف الطبي أثناء انتظار إسناد الاستشارة إلى الاختصاص المناسب:"];
+function interimPrefix(m){return m.role==="supervisor"?interimPrefixes.find(p=>m.body.startsWith(p+"\n\n")&&m.body.slice(p.length+2).trim()):undefined;}
+function visibleMedicalBody(m){const prefix=interimPrefix(m);return prefix?m.body.slice(prefix.length+2):m.body;}
 function mountPatientFeedback(container,credentials,stillCurrent,releaseId=null){
  const section=el("section",undefined,"form-section patient-rating"),heading=el("h3",releaseId?"قيّم خدمة متابعة الإدارة العامة":"قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
  section.append(heading,hint);const fields=[["overall","الرضا العام"],["speed","سرعة الاستجابة"],["clarity","وضوح الشرح"],["respect","الاحترام وحسن التعامل"],["useful","الاستفادة من الاستشارة"]],inputs={};
@@ -620,7 +623,7 @@ function showTracking(initial){
    details.append(head);if(lastActionNotice){const success=el("p",lastActionNotice,"tracking-reply-success");success.setAttribute("role","status");details.append(success);lastActionNotice="";}
    const nav=el("nav",undefined,"tracking-section-nav");nav.setAttribute("aria-label","أقسام استشارتك الطبية");details.append(nav);
    const chatPane=el("div",undefined,"tracking-pane"),filesPane=el("div",undefined,"tracking-pane"),followPane=el("div",undefined,"tracking-pane"),ratingPane=el("div",undefined,"tracking-pane"),privacyPane=el("div",undefined,"tracking-pane");
-   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","المحادثة الطبية"));
+   const replies=el("section",undefined,"tracking-replies");replies.append(el("h3","المحادثة الطبية"));if(d.messages.some(m=>!!interimPrefix(m))){const notice=el("p","الردود الموسومة بالإرشاد العام مؤقتة وليست بديلاً عن تقييم الاختصاصي أو الفحص المباشر. عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية مباشرةً.","muted");notice.setAttribute("role","note");replies.append(notice);}
    if(!hasMedical)replies.append(el("p","لم تصلك رسالة من الفريق بعد. يمكنك العودة إلى هذه الصفحة لمتابعة طلبك.","muted"));
    const timeline=el("div",undefined,"tracking-conversation");
    const dateFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Damascus",day:"2-digit",month:"2-digit",year:"numeric"});
@@ -639,7 +642,7 @@ function showTracking(initial){
      const dated=Number.isFinite(entry.time),day=dated?dateFormat.format(entry.time):"مرفقات أو رسائل بلا توقيت مسجل";
      if(day!==lastDay){const separator=el("div",day,"chat-day-divider");timeline.append(separator);lastDay=day;}
      const box=el("div",undefined,"tracking-medical-message tracking-conversation-message");
-     if(entry.kind==="message"){const m=entry.m;box.dataset.role=m.role;box.append(el("strong",m.role==="patient"?"أنت":m.role==="supervisor"?"المشرف السريري":"الفريق الطبي"),el("p",m.body));}
+     if(entry.kind==="message"){const m=entry.m;box.dataset.role=m.role;box.append(el("strong",m.role==="patient"?"أنت":interimPrefix(m)?"المشرف السريري — إرشاد عام":m.role==="supervisor"?"المشرف السريري":"الفريق الطبي"),el("p",visibleMedicalBody(m)));}
      else{const f=entry.f;box.dataset.role="patient";box.dataset.fileState=f.state;box.classList.add("chat-file-bubble");const row=el("div",undefined,"chat-file-content"),copy=el("div");row.append(chatIcon("image"));copy.append(el("strong","صورة طبية "+(entry.i+1)),el("span",states[f.state]??"غير متاح","chat-file-state"));row.append(copy);box.append(row);}
      if(dated){const stamp=el("small",timeFormat.format(entry.time),"muted");stamp.dir="ltr";box.append(stamp);}timeline.append(box);
     }
