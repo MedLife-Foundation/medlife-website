@@ -120,11 +120,11 @@ async function submitWithConfirmation(payload,credentials){
  throw last||Error("Unconfirmed");
 }
 function submissionNotice(error){
- if(error?.challenge)return "تعذر الاتصال بسبب فحص الحماية. احتفظ برمز المتابعة وحاول مجدداً دون تغيير البيانات.";
- if(error?.httpStatus===429)return "محاولات كثيرة مؤقتاً. احتفظ برمز المتابعة وأعد المحاولة بعد دقيقة بنفس البيانات.";
- if(error?.httpStatus===409)return "تعذر تأكيد الطلب بسبب تعارض البيانات. تحقق من المتابعة قبل إعادة المحاولة.";
- if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب. احتفظ برمز المتابعة وتحقق من الحالة قبل إعادة المحاولة.";
- return "لم نتمكن من تأكيد التسجيل. احتفظ برمز المتابعة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
+ if(error?.challenge)return "لم يتأكد تسجيل الاستشارة بسبب فحص الحماية. لا تغلق الصفحة وحاول مجدداً دون تغيير البيانات.";
+ if(error?.httpStatus===429)return "محاولات كثيرة مؤقتاً. لم يتأكد التسجيل. لا تغلق الصفحة وأعد المحاولة بعد دقيقة بنفس البيانات.";
+ if(error?.httpStatus===409)return "تعذر تأكيد الطلب بسبب تعارض البيانات. لا تغلق الصفحة وتواصل مع الدعم قبل إعادة المحاولة.";
+ if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب ولم يتأكد التسجيل. لا تغلق الصفحة وأعد المحاولة؛ إذا استمر الخطأ تواصل مع الدعم.";
+ return "لم يتأكد تسجيل الاستشارة. لا تغلق الصفحة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
 }
 function parseDeviceCode(value){
  const raw=value.trim().toUpperCase().replace(/[٠-٩]/g,n=>String(n.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,n=>String(n.charCodeAt(0)-0x6f0)).replace(/[\s-]/g,"");
@@ -466,12 +466,11 @@ function renderIntake(route,q){
  busy=true;submit.disabled=true;newBtn.disabled=trackBtn.disabled=true;
  try{if(!pending){const recoveryCode=newRecoveryCode();pending={...await recoveryCredentials(recoveryCode),recoveryCode,snapshot};}}catch{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;showNotice("تعذر إنشاء رمز المتابعة الآمن. أعد المحاولة.");return;}
  const credentials={reference:pending.reference,token:pending.token},recoveryCode=pending.recoveryCode;
- receipt.hidden=false;receipt.replaceChildren(el("strong","احفظ رمز المتابعة الخاص بك"),el("p","هذا الرمز خاص بك. لا يعني ظهوره أن الاستشارة سُجلت بعد."));
- addCopyRecovery(receipt,recoveryCode);
+ receipt.hidden=true;receipt.replaceChildren();
  
  showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();supervisionPanel.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","يمكنك تفعيل رقم متابعة مختصر على جهازك الخاص، أو الاحتفاظ بالرقم الكامل."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
- catch(error){showNotice(submissionNotice(error));}
+ try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();supervisionPanel.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.hidden=false;receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","يمكنك تفعيل رقم متابعة مختصر على جهازك الخاص، أو الاحتفاظ بالرقم الكامل."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
+ catch(error){if(pending){receipt.hidden=true;showNotice(submissionNotice(error));}else{showNotice("تم تسجيل الاستشارة. تعذر تأكيد بعض خطوات المرفقات أو العرض؛ تابع الاستشارة باستخدام رقم المتابعة.","warning");}}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
  content.append(fields,policyHeading,policy,consent.wrap,supervisionPanel,urgent.wrap,validationSummary,submit,receipt);
