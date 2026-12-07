@@ -173,7 +173,12 @@ test("rate limits and explicit access failures are never bypassed by retry",asyn
 test("patient API calls preserve same-origin clearance without forwarding cookies through the gateway",async()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  assert.equal((source.match(/credentials:"same-origin"/g)||[]).length,4);
- assert.equal((source.match(/credentials:"omit"/g)||[]).length,0);
+ const complaint=source.slice(source.indexOf("function mountLostNumberRequest("),source.indexOf("function lostRecoveryPanel("));
+ assert.match(complaint,/fetch\(complaintPortalUrl,/);
+ assert.match(complaint,/credentials:"omit"/);
+ assert.match(complaint,/referrerPolicy:"no-referrer"/);
+ assert.equal((source.replace(complaint,"").match(/credentials:"omit"/g)||[]).length,0);
+ assert.match(source,/const complaintPortalUrl="https:\/\/ftvjakwogxdlxxbpfydf\.supabase\.co\/functions\/v1\/complaint-portal"/);
  const req=request({action:"status",payload:{}});req.headers.set("Cookie","cf_clearance=synthetic-test");
  let called=false;
  const r=await handleGuest(req,{CARE_GUEST_API:{fetch:async upstream=>{called=true;assert.equal(upstream.headers.get("cookie"),null);return Response.json({...closed,connection:"verified"});}}});

@@ -306,3 +306,13 @@
 .care-patient-portal .care-lost-recovery summary{cursor:pointer;color:#102b46;font-weight:700;min-height:32px}
 .care-patient-portal .care-lost-recovery a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;color:#102b46;text-decoration:underline;font-weight:700}
 @media(max-width:480px){.care-patient-portal .care-saved-row code{flex-basis:100%}.care-patient-portal .care-saved-row button{flex:1 1 100px}.care-patient-portal .care-saved-consultations{padding:10px}}
+
+/* Lost-number assistance: keep the existing portal theme and narrow-screen layout. */
+.care-patient-portal .care-lost-request{margin-block:12px;padding:12px;border:1px solid #d9e4ee;border-radius:12px;background:#f6f9fc;min-width:0}
+.care-patient-portal .care-lost-fields{display:grid;gap:10px;padding-top:10px;min-width:0}
+.care-patient-portal .care-lost-fields .field{margin:0;min-width:0}
+.care-patient-portal .care-lost-fields .field input,.care-patient-portal .care-lost-fields .field select,.care-patient-portal .care-lost-fields .field textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.care-patient-portal .care-lost-fields>button.primary{width:100%;min-height:44px}
+.care-patient-portal .care-lost-fields p:empty{display:none}
+.care-patient-portal .care-lost-fields .receipt{min-width:0;overflow-wrap:anywhere}
+.care-patient-portal .care-lost-fields .receipt code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}

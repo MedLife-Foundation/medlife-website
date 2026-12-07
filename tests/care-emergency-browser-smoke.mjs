@@ -7,13 +7,19 @@ const no='لا توجد أي من هذه العلامات', yes='توجد علا
 const flagLabel='هل توجد علامات خطورة الآن؟';
 const schema={fields:[{key:'complaint',label:'الشكوى الرئيسية',required:true},{key:'emergency_red_flags',label:flagLabel,required:true,type:'single',options:[no,yes,unsure]}]};
 const browser=await chromium.launch({headless:true});
-let submitted=[],fixtureReference=null,deviceCode=null;
+let submitted=[],fixtureReference=null,deviceCode=null,complaints=[];
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ar-SY'});
  const page=await context.newPage();
  let published=false, badSchema=false, chatStatus='queued', chatReplyAvailable=true; const chatReplies=[];
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
+  if(url.href==="https://ftvjakwogxdlxxbpfydf.supabase.co/functions/v1/complaint-portal"){
+   const cors={"access-control-allow-origin":origin,"access-control-allow-headers":"apikey,content-type","access-control-allow-methods":"POST,OPTIONS"};
+   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
+   complaints.push(route.request().postDataJSON());
+   return route.fulfill({status:201,headers:cors,json:{ok:true,ticket_code:"MLF-CMP-2026-000001",tracking_token:"a".repeat(64)}});
+  }
   if(url.origin!==origin)return route.abort();
   if(url.pathname==='/api/care-guest'){
    if(route.request().method()==='GET'&&!url.searchParams.has('route'))return route.fulfill({json:{connection:'verified',intake_open:true,workspace_open:true,consent_version:'synthetic',privacy_text:'سياسة اختبار محلية فقط. '.repeat(12),routes:[{id:'internal_medicine',label:'الداخلية',version:1},...(published?[{id:'emergency',label:'طب الطوارئ',version:5}]:[])]}});
@@ -85,6 +91,20 @@ try{
  await list.getByRole('heading',{name:'استشاراتي'}).waitFor();
  await page.getByText('فقدت رقم استشارتي',{exact:true}).click();
  assert.equal(await page.getByRole('link',{name:'التواصل مع ميدلايف'}).isVisible(),true);
+ await page.getByText('إرسال طلب مساعدة بسبب فقد الرقم',{exact:true}).click();
+ const lost=page.locator('.care-lost-request'),lostSend=lost.getByRole('button',{name:'إرسال طلب المساعدة'});
+ await lostSend.click();assert.equal(complaints.length,0);
+ await lost.getByLabel('الاسم الكامل *',{exact:true}).fill('Synthetic Test');
+ await lost.getByLabel('رقم الهاتف / واتساب *',{exact:true}).fill('+12025550101');
+ await lost.getByLabel('أوافق على استخدام بيانات التواصل حصراً لمراجعة طلب المساعدة والتواصل معي.').check();
+ await lost.getByLabel('ملاحظات إضافية (اختياري)').fill('1234-5678-9012-3456-7890');
+ await lostSend.click();assert.equal(complaints.length,0);
+ await lost.getByLabel('ملاحظات إضافية (اختياري)').fill('Synthetic administrative request only.');
+ await lostSend.click();await lost.getByText('تم استلام طلب المساعدة. سيتابعه الفريق المختص بعد التحقق من الهوية.',{exact:true}).waitFor();
+ assert.equal(complaints.length,1);assert.equal(complaints[0].subject,'فقدان رقم الاستشارة');assert.equal(complaints[0].category,'service_quality');assert.equal(complaints[0].consent,true);
+ assert.equal(await lost.getByText('MLF-CMP-2026-000001',{exact:true}).isVisible(),true);assert.equal(await lostSend.isVisible(),false);
+ console.log('PASS: inline lost-number complaint validation, secret rejection, one confirmed synthetic submission, separate ticket credentials.');
+
  await page.setViewportSize({width:320,height:640});
  assert.equal(await list.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
  await list.getByRole('button',{name:'متابعة',exact:true}).click();
