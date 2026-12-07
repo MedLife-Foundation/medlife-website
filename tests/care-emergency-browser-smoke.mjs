@@ -79,7 +79,7 @@ try{
  await page.getByText(/تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً/).waitFor();
  console.log('PASS: mobile Arabic portal, closed listing, missing safety field, red flags/uncertainty, confirmed follow-up and routine receipt with synthetic API.');
  // Active queued consultation with a supervisor message: composer remains visible even with a long transcript.
- await page.goto(origin+'/medical-consultations-portal/#track');
+ await page.getByRole('button',{name:'متابعة استشارة',exact:true}).click();
  await page.getByPlaceholder('أدخل رقم المتابعة').fill('12345678901234567890');
  await page.getByRole('button',{name:'عرض الاستشارة'}).click();
  const dock=page.locator('.chat-inline-composer'), reply=page.getByPlaceholder('اكتب رسالتك هنا...');
