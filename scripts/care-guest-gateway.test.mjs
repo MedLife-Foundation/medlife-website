@@ -231,13 +231,13 @@ test("one numeric tracking credential opens the same case in all accepted format
  const samples=new Set(Array.from({length:128},()=>h.newRecoveryCode()));
  assert.equal(samples.size,128);for(const sample of samples)assert.match(sample,/^[0-9]{20}$/);
 });
-test("numeric tracking UI has one input and one copyable secret, without card controls",()=>{
+test("numeric tracking UI keeps one input and supports private backup card",()=>{
  const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
  const receipt=source.slice(source.indexOf("function addCopyRecovery("),source.indexOf("let checkingService="));
  assert.match(receipt,/writeText\(value\)/);
  assert.doesNotMatch(receipt,/verifyFile|Blob|localStorage|sessionStorage|shortTrackingCode/);
  const tracking=source.slice(source.indexOf("function showTracking("),source.indexOf("newBtn.addEventListener"));
- assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy|fileInput|readRecoveryFile|بطاقة/);
+ assert.doesNotMatch(tracking,/shortNumber|reference\.input|secret\.input|tracking-legacy|fileInput|readRecoveryFile/);
  assert.match(tracking,/short\?\{deviceCode:short\}:await recoveryCredentials\(recovery\.input\.value\)/);
  assert.match(tracking,/inputMode="numeric"/);
  assert.match(tracking,/field\("رقم المتابعة","text",40\)/);
@@ -321,7 +321,7 @@ test("remember-device receipt mounts real consent element and can enable, activa
  const find=(root,pred)=>pred(root)?root:root.children.map(c=>find(c,pred)).find(Boolean);
  const container=el("div"),creds={reference:ref,token};
  const run=runPortalScenario(helper+format+receipt+"\naddCopyRecovery(container,code,creds);",{el,button,container,code:"01234567890123456789",creds,formatRecoveryCode:x=>x,rememberDevice:async()=>"48297153",api:async()=>({ok:true})});
- const checkbox=find(container,x=>x.tag==="input"&&x.type==="checkbox"),activate=find(container,x=>x.tag==="button"&&x.textContent==="تفعيل الرقم المختصر");
+ const checkbox=find(container,x=>x.tag==="input"&&x.type==="checkbox"),activate=find(container,x=>x.tag==="button"&&x.textContent==="حفظ الاستشارة وتفعيل الرقم المختصر");
  assert.ok(checkbox&&activate);assert.equal(activate.disabled,true);
  checkbox.checked=true;checkbox.listeners.change();assert.equal(activate.disabled,false);
  await activate.click();assert.ok(find(container,x=>x.tag==="code"&&x.textContent==="ML-4829-7153"));
@@ -447,6 +447,7 @@ test("device activation gives immediate visible feedback without an automatic ex
  assert.match(tracking,/renderRemembered\(saved\)/);
  assert.match(tracking,/نسخ الرقم المختصر/);
  assert.doesNotMatch(tracking,/open\.click\(/);
+ assert.match(source,/button\("متابعة",\(\)=>\{if\(busy\)return;recovery\.input\.value=formatDeviceCode\(item\.code\);open\.click\(\);\}/);
  const helper=source.slice(source.indexOf("function rememberDeviceNotice("),source.indexOf("function addCopyRecovery("));
  const message=runPortalScenario(helper+"\nrememberDeviceNotice",{});
  assert.match(message({deviceStage:"cookie",httpStatus:403}),/Safari/);
@@ -532,4 +533,19 @@ test("database input rejection remains a client error through both gateways",asy
  const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,workerEnv,async()=>Response.json({code:"22023",message:"private"},{status:400}))}};
  const failed=await handleGuest(request(submission),cfg);
  assert.equal(failed.status,400);assert.doesNotMatch(await failed.text(),/private/);
+});
+
+
+test("local shortcut stores only an expiring non-secret lookup and WhatsApp shares no full credential",async()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const block=source.slice(source.indexOf("function formatDeviceCode("),source.indexOf("async function rememberDevice("));
+ const db=new Map();let opened=null;
+ const h=runPortalScenario(block+"\n({savedDeviceCodes,rememberLookup,removeLookup,shareDeviceCode,savedDeviceKey});",{localStorage:{getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)},window:{open:(url)=>{opened=url;}}});
+ assert.equal(h.savedDeviceCodes().length,0);
+ assert.equal(h.rememberLookup("48297153"),true);
+ const stored=JSON.parse(db.get(h.savedDeviceKey));assert.deepEqual(Object.keys(stored[0]).sort(),["code","until"]);assert.equal(stored[0].code,"48297153");
+ h.rememberLookup("48297153");assert.equal(h.savedDeviceCodes().length,1);
+ h.shareDeviceCode("48297153");const url=new URL(opened);assert.equal(url.hostname,"wa.me");assert.match(url.searchParams.get("text"),/ML-4829-7153/);assert.doesNotMatch(url.searchParams.get("text"),/[0-9]{20}|[a-f0-9]{64}/);
+ h.removeLookup("48297153");assert.equal(h.savedDeviceCodes().length,0);
+ db.set(h.savedDeviceKey,JSON.stringify([{code:"48297153",until:Date.now()-1},{code:"bad",until:Date.now()+10000}]));assert.equal(h.savedDeviceCodes().length,0);
 });
