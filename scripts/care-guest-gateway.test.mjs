@@ -446,7 +446,8 @@ test("device activation gives immediate visible feedback without an automatic ex
  const tracking=source.slice(source.indexOf("const devicePanel=el("),source.indexOf('if(["queued","assigned","in_review","needs_info"].includes(d.status))options.append'));
  assert.match(tracking,/renderRemembered\(saved\)/);
  assert.match(tracking,/نسخ الرقم المختصر/);
- assert.match(tracking,/button\("متابعة",\(\)=>\{if\(busy\)return;recovery\.input\.value=formatDeviceCode\(item\.code\);open\.click\(\);\}/);
+ assert.doesNotMatch(tracking,/open\.click\(/);
+ assert.match(source,/button\("متابعة",\(\)=>\{if\(busy\)return;recovery\.input\.value=formatDeviceCode\(item\.code\);open\.click\(\);\}/);
  const helper=source.slice(source.indexOf("function rememberDeviceNotice("),source.indexOf("function addCopyRecovery("));
  const message=runPortalScenario(helper+"\nrememberDeviceNotice",{});
  assert.match(message({deviceStage:"cookie",httpStatus:403}),/Safari/);
