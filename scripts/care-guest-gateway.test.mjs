@@ -481,3 +481,22 @@ test("legacy consent offer is case-tracking credential gated and projects only t
  const accepted=await handleGuest(request({action:"supervision_accept",reference:ref,token,payload}),cfg);
  assert.equal(accepted.status,200);assert.deepEqual(await accepted.json(),{ok:true,state:"approved"});
 });
+
+test("intake diagnostics identify database rejection and never log patient data or credentials",async(t)=>{
+ const warnings=t.mock.method(console,"warn",()=>{}),infos=t.mock.method(console,"info",()=>{});
+ const payload={routeId:"gynecology",fullName:"Synthetic PRIVATE NAME",answers:{complaint:"Synthetic PRIVATE COMPLAINT"}};
+ const submission={action:"submit",reference:ref,token,payload};
+ const workerEnv={...env,CARE_GUEST_OPERATIONS:"approved"};
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,workerEnv,async()=>new Response("PRIVATE UPSTREAM ERROR",{status:401}))}};
+ const failed=await handleGuest(request(submission),cfg);
+ assert.equal(failed.status,503);
+ const entries=warnings.mock.calls.map(c=>JSON.parse(c.arguments[0]));
+ assert.ok(entries.some(x=>x.layer==="private_bridge"&&x.action==="submit"&&x.phase==="database_rejected"&&x.status===401));
+ assert.ok(entries.some(x=>x.layer==="pages"&&x.action==="submit"&&x.phase==="upstream_rejected"&&x.status===503));
+ const good={...cfg,CARE_GUEST_API:{fetch:r=>dispatch(r,workerEnv,async()=>Response.json({reference:ref,status:"queued"}))}};
+ const accepted=await handleGuest(request(submission),good);
+ assert.equal(accepted.status,200);assert.deepEqual(await accepted.json(),{reference:ref,status:"queued"});
+ assert.ok(infos.mock.calls.map(c=>JSON.parse(c.arguments[0])).some(x=>x.layer==="private_bridge"&&x.phase==="confirmed_response"&&x.status===200));
+ const serialized=JSON.stringify([...warnings.mock.calls,...infos.mock.calls].map(c=>c.arguments));
+ for(const privateValue of [ref,token,payload.fullName,payload.answers.complaint,"PRIVATE UPSTREAM ERROR","192.0.2.1","gynecology"])assert.ok(!serialized.includes(privateValue));
+});
