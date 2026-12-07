@@ -209,7 +209,7 @@ test("tracking displays the conversation and keeps optional controls and file sa
  assert.match(tracking,/canReply\?"اكتب ردك هنا":"إرفاق صور طبية"/);
  assert.doesNotMatch(tracking,/chat-attachment-history-row/);
  assert.match(tracking,/box\.dataset\.role=m\.role/);
- assert.match(tracking,/el\("p",m\.body\)/);
+ assert.match(tracking,/el\("p",visibleMedicalBody\(m\)\)/);
  assert.match(tracking,/d\.ratingAvailable===true&&d\.status==="closed"/);
  assert.doesNotMatch(tracking,/latest\.body/);
  const attachments=source.slice(source.indexOf("function mountTrackingAttachments("),source.indexOf("function renderPrivacyNotice("));
@@ -565,4 +565,13 @@ test("general-supervision rating uses independent validated payload and projecti
  const out=await read.json();assert.deepEqual(out.ownerRating,{releaseId,submitted:false});assert.equal(out.ratingAvailable,false);assert.equal(out.replyAvailable,true);
  const saved=await dispatch(internal(requestBody),cfg,async(url,opts)=>{assert.deepEqual(JSON.parse(opts.body),{p_action:"owner_rating",p_ref:ref,p_token:token,p_payload:payload});return Response.json({ok:true});});
  assert.deepEqual(await saved.json(),{ok:true});
+});
+
+test("compact interim messages preserve exact clinical response and only strip known supervisor boilerplate",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const helper=source.slice(source.indexOf("const interimPrefixes="),source.indexOf("function mountPatientFeedback("));
+ const {prefixes,visible}=new Function(helper+"return {prefixes:interimPrefixes,visible:visibleMedicalBody};")();
+ for(const prefix of prefixes){const body=prefix+"\n\nSynthetic response\nLine 2";assert.equal(visible({role:"supervisor",body}),"Synthetic response\nLine 2");assert.equal(visible({role:"patient",body}),body);assert.equal(visible({role:"provider",body}),body);assert.equal(visible({role:"supervisor",body:prefix}),prefix);}
+ const ordinary="متابعة إدارية من ميدلايف: تحديث";assert.equal(visible({role:"supervisor",body:ordinary}),ordinary);
+ assert.match(source,/الردود الموسومة بالإرشاد العام مؤقتة/);
 });
