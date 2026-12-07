@@ -38,45 +38,6 @@ try{
  assert.equal(await page.getByRole('button',{name:'إرسال الاستشارة'}).count(),0);
  badSchema=false;await emergency();
  const control=label=>page.locator('label > span').and(page.getByText(label,{exact:true})).locator('..').locator('input,select,textarea');
- const confirmation=page.getByLabel(/طلبت بالفعل الرعاية الإسعافية المباشرة/);
- assert.equal(await mode.isVisible(),false);
- await send.click();assert.equal(submitted.length,0);
- for(const value of [yes,unsure]){
-  await flag.selectOption(value);
-  assert.equal(await mode.inputValue(),'followup_after_seeking_care');assert.equal(await mode.isDisabled(),true);
-  await page.getByText(/لا تنتظر استجابة ميدلايف ولا تؤخر طلب الإسعاف/).waitFor();
-  assert.equal(await confirmation.isChecked(),false);
-  await send.click();assert.equal(submitted.length,0);
- }
- await flag.selectOption(no);assert.equal(await mode.isEnabled(),true);await mode.selectOption('no');
- assert.equal(await confirmation.isVisible(),false);
- await control('الاسم الكامل').fill('Synthetic Test');
- await control('تاريخ الميلاد').fill('1990-01-01');
- await control('الجنس').selectOption('prefer_not');
- await control('بلد الإقامة الحالي *').selectOption('Canada');
- await control('المدينة أو البلدة').fill('Test City');
- await control('الشكوى الرئيسية *').fill('Synthetic question');
- await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
- await page.getByLabel(/أفهم أن الاستشارة الإلكترونية لا تغني/).check();
- await send.click();await page.getByText('تم تسجيل استشارتك',{exact:true}).waitFor();
- assert.equal(submitted.length,1);assert.equal(submitted[0].urgent,'no');assert.equal(submitted[0].answers.emergency_red_flags,no);
- await emergency();await flag.selectOption(yes);
- await send.click();assert.equal(submitted.length,1);
- await confirmation.check();
- await control('الاسم الكامل').fill('Synthetic Test');
- await control('تاريخ الميلاد').fill('1990-01-01');
- await control('الجنس').selectOption('prefer_not');
- await control('بلد الإقامة الحالي *').selectOption('Canada');
- await control('المدينة أو البلدة').fill('Test City');
- await control('الشكوى الرئيسية *').fill('Synthetic follow-up');
- await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
- await page.getByLabel(/أفهم أن الاستشارة الإلكترونية لا تغني/).check();
- await send.click();await page.getByText('تم تسجيل استشارتك',{exact:true}).waitFor();
- assert.equal(submitted.length,2);assert.equal(submitted[1].urgent,'followup_after_seeking_care');assert.equal(submitted[1].answers.emergency_red_flags,yes);
- await page.getByText(/تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً/).waitFor();
- console.log('PASS: mobile Arabic portal, closed listing, missing safety field, red flags/uncertainty, confirmed follow-up and routine receipt with synthetic API.');
-}finally{await browser.close();}
-)}).locator('..').locator('input,select,textarea');
  const flag=control(flagLabel+' *'),mode=control('نوع الطلب'),send=page.getByRole('button',{name:'إرسال الاستشارة'});
  const confirmation=page.getByLabel(/طلبت بالفعل الرعاية الإسعافية المباشرة/);
  assert.equal(await mode.isVisible(),false);
@@ -93,7 +54,7 @@ try{
  await control('الاسم الكامل').fill('Synthetic Test');
  await control('تاريخ الميلاد').fill('1990-01-01');
  await control('الجنس').selectOption('prefer_not');
- await control('بلد الإقامة الحالي *').selectOption('Canada');
+ await page.locator('.residence-country select').selectOption('Canada');
  await control('المدينة أو البلدة').fill('Test City');
  await control('الشكوى الرئيسية *').fill('Synthetic question');
  await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
@@ -106,7 +67,7 @@ try{
  await control('الاسم الكامل').fill('Synthetic Test');
  await control('تاريخ الميلاد').fill('1990-01-01');
  await control('الجنس').selectOption('prefer_not');
- await control('بلد الإقامة الحالي *').selectOption('Canada');
+ await page.locator('.residence-country select').selectOption('Canada');
  await control('المدينة أو البلدة').fill('Test City');
  await control('الشكوى الرئيسية *').fill('Synthetic follow-up');
  await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
