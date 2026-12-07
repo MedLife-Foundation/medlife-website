@@ -480,14 +480,14 @@ function renderIntake(route,q){
  if(child){guardConsent.wrap.addEventListener("change",refreshSafety);byKey.get("guardian_attachments").wrap.addEventListener("change",refreshSafety);}
  mode.input.addEventListener("change",()=>{urgentCare.input.checked=false;refreshSafety();});urgentCare.input.addEventListener("change",refreshSafety);refreshSafety();
 }
-function mountPatientFeedback(container,credentials,stillCurrent){
- const section=el("section",undefined,"form-section patient-rating"),heading=el("h3","قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
+function mountPatientFeedback(container,credentials,stillCurrent,releaseId=null){
+ const section=el("section",undefined,"form-section patient-rating"),heading=el("h3",releaseId?"قيّم خدمة متابعة الإدارة العامة":"قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
  section.append(heading,hint);const fields=[["overall","الرضا العام"],["speed","سرعة الاستجابة"],["clarity","وضوح الشرح"],["respect","الاحترام وحسن التعامل"],["useful","الاستفادة من الاستشارة"]],inputs={};
- for(const [key,label] of fields){const wrap=el("fieldset",undefined,"choice-field rating-field");wrap.append(el("legend",label));const row=el("div",undefined,"rating-options");inputs[key]=[];for(let n=1;n<=5;n++){const item=el("label",undefined,"rating-choice"),radio=el("input");radio.type="radio";radio.name="care-rating-"+key;radio.value=String(n);radio.setAttribute("aria-label",label+" — "+n+" من 5");const star=el("span","★","rating-star");star.setAttribute("aria-hidden","true");item.append(radio,star,el("span",String(n),"rating-number"));row.append(item);inputs[key].push(radio);}wrap.append(row);section.append(wrap);}
+ for(const [key,label] of fields){const wrap=el("fieldset",undefined,"choice-field rating-field");wrap.append(el("legend",label));const row=el("div",undefined,"rating-options");inputs[key]=[];for(let n=1;n<=5;n++){const item=el("label",undefined,"rating-choice"),radio=el("input");radio.type="radio";radio.name="care-rating-"+(releaseId||"clinical")+"-"+key;radio.value=String(n);radio.setAttribute("aria-label",label+" — "+n+" من 5");const star=el("span","★","rating-star");star.setAttribute("aria-hidden","true");item.append(radio,star,el("span",String(n),"rating-number"));row.append(item);inputs[key].push(radio);}wrap.append(row);section.append(wrap);}
  const comment=field("ملاحظات اختيارية — لا تذكر معلومات صحية أو شخصية","textarea",1000);section.append(comment.wrap);
  const status=el("p",undefined,"muted");status.setAttribute("role","status");const send=button("إرسال التقييم",async()=>{
  if(busy||!stillCurrent())return;const payload={};for(const [key] of fields){const selected=inputs[key].find(x=>x.checked);if(!selected){status.textContent="يرجى تقييم المعايير الخمسة.";return;}payload[key]=Number(selected.value);}payload.comment=comment.input.value.trim()||null;
- busy=true;send.disabled=true;status.textContent="جارٍ إرسال التقييم...";try{const r=await api("rating",payload,credentials);if(r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent())section.replaceChildren(el("h3","شكراً لتقييمك"),el("p","تم حفظ تقييم الخدمة بنجاح."));}catch(e){if(stillCurrent())status.textContent=e?.httpStatus===409?"يوجد تقييم مسجل لهذه الاستشارة. حدّث صفحة المتابعة.":"لم يتأكد حفظ التقييم. يمكنك إعادة المحاولة بنفس الإجابات.";}finally{busy=false;send.disabled=false;}
+ busy=true;send.disabled=true;status.textContent="جارٍ إرسال التقييم...";try{const r=await api(releaseId?"owner_rating":"rating",releaseId?{...payload,releaseId}:payload,credentials);if(r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent())section.replaceChildren(el("h3","شكراً لتقييمك"),el("p","تم حفظ تقييم الخدمة بنجاح."));}catch(e){if(stillCurrent())status.textContent=e?.httpStatus===409?"يوجد تقييم مسجل لهذه الاستشارة. حدّث صفحة المتابعة.":"لم يتأكد حفظ التقييم. يمكنك إعادة المحاولة بنفس الإجابات.";}finally{busy=false;send.disabled=false;}
  },"primary");section.append(send,status);container.append(section);
 }
 function mountFollowup(details,f,credentials,stillCurrent){
@@ -665,6 +665,7 @@ function showTracking(initial){
    }
    if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(privacyPane,c,stillCurrent,action);
    mountFollowup(followPane,d.followup,c,stillCurrent);
+   if(d.ownerRating?.submitted===true){ratingPane.append(el("p","شكراً لك — تم تسجيل تقييم متابعة الإدارة العامة.","muted"));}else if(d.ownerRating?.releaseId){ratingPane.append(el("p","انتهت متابعة الإدارة العامة. يمكنك تقييم هذه الخدمة بشكل مستقل؛ يبقى مسار الرعاية الاختصاصية متاحاً عند الحاجة.","muted"));mountPatientFeedback(ratingPane,c,stillCurrent,d.ownerRating.releaseId);}
    if(d.ratingSubmitted===true){ratingPane.append(el("p","شكراً لك — تم تسجيل تقييم الخدمة.","muted"));}else if(d.ratingAvailable===true&&d.status==="closed"){mountPatientFeedback(ratingPane,c,stillCurrent);}
    const files=el("details",undefined,"tracking-fold");files.append(el("summary","الصور والتقارير الطبية"));files.open=true;filesPane.append(files);attachmentController=mountTrackingAttachments(files,c,d.status,stillCurrent,onFiles,canUpload);
    const options=el("details",undefined,"tracking-fold tracking-options");options.append(el("summary","إدارة الطلب والخصوصية"));
@@ -698,7 +699,7 @@ function showTracking(initial){
    details.append(el("p","عند ظهور أعراض عاجلة أو تدهور الحالة، اطلب الرعاية الطبية المباشرة ولا تنتظر الرد الإلكتروني.","waiting-note"));
    login.hidden=true;showNotice("");details.scrollIntoView({block:"start"});
    // Read-only refresh while the chat is visible. Never replace an unsent draft or retry a write automatically.
-   const readSignature=value=>JSON.stringify([value.status,value.replyAvailable,value.ratingAvailable,value.ratingSubmitted,value.messages]);
+   const readSignature=value=>JSON.stringify([value.status,value.replyAvailable,value.ratingAvailable,value.ratingSubmitted,value.ownerRating,value.followup,value.messages]);
    const originalSignature=readSignature(d);
    let pollDelay=60000;
    async function pollChat(){
