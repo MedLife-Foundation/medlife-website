@@ -37,7 +37,7 @@ try{
  await page.getByText('تعذر التحقق من استبيان السلامة. راجع مقدم الرعاية.').waitFor();
  assert.equal(await page.getByRole('button',{name:'إرسال الاستشارة'}).count(),0);
  badSchema=false;await emergency();
- const control=label=>page.locator('label > span').filter({hasText:new RegExp('^'+label.replace(/[.*+?^${}()|[\]\\]/g,'\\ const flag=page.getByLabel(flagLabel+' *',{exact:true}),mode=page.getByLabel('نوع الطلب',{exact:true}),send=')+'page.getByRole('button',{name:'إرسال الاستشارة'});
+ const control=label=>page.locator('label > span').and(page.getByText(label,{exact:true})).locator('..').locator('input,select,textarea');
  const confirmation=page.getByLabel(/طلبت بالفعل الرعاية الإسعافية المباشرة/);
  assert.equal(await mode.isVisible(),false);
  await send.click();assert.equal(submitted.length,0);
