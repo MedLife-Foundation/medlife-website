@@ -54,7 +54,7 @@ try{
  await control('الاسم الكامل').fill('Synthetic Test');
  await control('تاريخ الميلاد').fill('1990-01-01');
  await control('الجنس').selectOption('prefer_not');
- await page.locator('.residence-country select').selectOption('Canada');
+ await control('بلد الإقامة الحالي *').selectOption('Canada');
  await control('المدينة أو البلدة').fill('Test City');
  await control('الشكوى الرئيسية *').fill('Synthetic question');
  await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
@@ -67,7 +67,7 @@ try{
  await control('الاسم الكامل').fill('Synthetic Test');
  await control('تاريخ الميلاد').fill('1990-01-01');
  await control('الجنس').selectOption('prefer_not');
- await page.locator('.residence-country select').selectOption('Canada');
+ await control('بلد الإقامة الحالي *').selectOption('Canada');
  await control('المدينة أو البلدة').fill('Test City');
  await control('الشكوى الرئيسية *').fill('Synthetic follow-up');
  await page.getByLabel('قرأت سياسة الخصوصية وأوافق عليها.',{exact:true}).check();
