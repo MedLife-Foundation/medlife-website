@@ -660,8 +660,8 @@ function showTracking(initial){
      else if(uploaded){note.textContent="تم استلام الصور وإضافتها إلى المرفقات.";updatePicker();}
     });
     updatePicker=()=>{const remaining=knownFiles===null?null:Math.max(0,5-knownFiles.length-chosen.length);attach.disabled=take.disabled=!canUpload||sending||busy||remaining===null||remaining===0;attach.hidden=take.hidden=!canUpload;send.disabled=sending||busy||(!(canReply&&reply.input.value.trim())&&!chosen.length);reply.input.disabled=sending;hint.textContent=!canUpload?"":remaining===null?"جارٍ التحقق من المرفقات أو تعذر تحميلها.":remaining===0?"تم بلوغ حد الصور المتاحة.":"يمكن إضافة "+remaining+" صور — JPG / PNG / WEBP، حتى 10 MB للصورة. لا ترسل صوراً حميمة أو صوراً لأشخاص آخرين.";};
-    send.classList.add("chat-send-icon");send.setAttribute("aria-label","إرسال الرسالة أو الصور");send.title="إرسال";send.replaceChildren(chatIcon("send"));reply.input.addEventListener("input",updatePicker);draftPending=()=>!!reply.input.value.trim()||chosen.length>0||sending;
-    bar.append(attach,take,reply.wrap,send);replyBox.append(input,camera,previews,bar,hint,note);replies.append(replyBox);updatePicker();
+    send.classList.add("chat-send-icon");send.setAttribute("aria-label","إرسال الرسالة أو الصور");send.title="إرسال";send.replaceChildren(chatIcon("send"),el("span","إرسال","chat-send-label"));reply.input.addEventListener("input",updatePicker);draftPending=()=>!!reply.input.value.trim()||chosen.length>0||sending;
+    bar.append(attach,take,reply.wrap,send);const composerTitle=el("h4",canReply?"اكتب ردك هنا":"إرفاق صور طبية","chat-composer-title");replyBox.append(composerTitle,input,camera,previews,bar,hint,note);replies.append(replyBox);updatePicker();
    }
    if(CARE_SUPERVISION_CONSENT_RELEASED&&["queued","assigned","in_review","needs_info","answered"].includes(d.status))mountSupervisionConsent(privacyPane,c,stillCurrent,action);
    mountFollowup(followPane,d.followup,c,stillCurrent);
