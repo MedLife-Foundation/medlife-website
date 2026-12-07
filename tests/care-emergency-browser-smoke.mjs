@@ -11,7 +11,7 @@ let submitted=[];
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ar-SY'});
  const page=await context.newPage();
- let published=false, badSchema=false;
+ let published=false, badSchema=false, chatStatus='queued', chatReplyAvailable=true; const chatReplies=[];
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin!==origin)return route.abort();
@@ -20,9 +20,11 @@ try{
    const body=route.request().method()==='POST'?route.request().postDataJSON():null;
    if(url.searchParams.get('route')==='emergency'||body?.action==='questionnaire')return route.fulfill({json:{routeId:'emergency',version:5,schema:badSchema?{fields:[schema.fields[0]]}:schema}});
    if(body?.action==='submit'){submitted.push(body.payload);return route.fulfill({json:{reference:body.reference,status:'queued'}});}
+   if(body?.action==='read')return route.fulfill({json:{reference:body.reference,route:'orthopedics',status:chatStatus,replyAvailable:chatReplyAvailable,ratingAvailable:false,ratingSubmitted:false,messages:[{role:'supervisor',body:'سؤال تجريبي طويل. '.repeat(250),created_at:'2026-12-07T10:00:00Z'},...chatReplies.map(body=>({role:'patient',body,created_at:'2026-12-07T11:00:00Z'}))]}});
+   if(body?.action==='reply'){chatReplies.push(body.payload.body);return route.fulfill({json:{ok:true}});}
    return route.fulfill({status:400,json:{error:'fixture only'}});
   }
-  if(url.pathname==='/api/care-attachments')return route.fulfill({json:{available:true,maxFiles:5,maxBytes:10485760}});
+  if(url.pathname==='/api/care-attachments')return route.fulfill({json:{available:true,maxFiles:5,maxBytes:10485760,files:[]}});
   const paths={'/medical-consultations-portal/':'medical-consultations-portal/index.html','/medical-consultations-portal/portal.js':'medical-consultations-portal/portal.js','/medical-consultations-portal/portal.css':'medical-consultations-portal/portal.css','/medical-consultations-preview/preview.css':'medical-consultations-preview/preview.css'};
   const path=paths[url.pathname];if(!path)return route.fulfill({status:404,body:''});
   return route.fulfill({body:await readFile(path),contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html; charset=utf-8'});
@@ -76,4 +78,33 @@ try{
  assert.equal(submitted.length,2);assert.equal(submitted[1].urgent,'followup_after_seeking_care');assert.equal(submitted[1].answers.emergency_red_flags,yes);
  await page.getByText(/تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً/).waitFor();
  console.log('PASS: mobile Arabic portal, closed listing, missing safety field, red flags/uncertainty, confirmed follow-up and routine receipt with synthetic API.');
+ // Active queued consultation with a supervisor message: composer remains visible even with a long transcript.
+ await page.goto(origin+'/medical-consultations-portal/#track');
+ await page.getByPlaceholder('أدخل رقم المتابعة').fill('12345678901234567890');
+ await page.getByRole('button',{name:'عرض الاستشارة'}).click();
+ const dock=page.locator('.chat-inline-composer'), reply=page.getByPlaceholder('اكتب رسالتك هنا...');
+ await reply.waitFor({state:'visible'});
+ assert.equal(await dock.getByText('اكتب ردك هنا',{exact:true}).count(),1);
+ const viewportDock=async()=>{
+  const rect=await dock.boundingBox(), view=page.viewportSize();
+  assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=view.height+1&&rect.x>=0&&rect.x+rect.width<=view.width+1,'reply dock within viewport');
+  assert.equal(await dock.evaluate(e=>getComputedStyle(e).position),'fixed');
+ };
+ await viewportDock();
+ await page.evaluate(()=>window.scrollTo(0,0));await viewportDock();
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await viewportDock();
+ await page.setViewportSize({width:320,height:640});await viewportDock();
+ await reply.fill('رد تجريبي من المريض');
+ const chatSend=page.getByRole('button',{name:'إرسال الرسالة أو الصور'});
+ assert.equal(await chatSend.isEnabled(),true);
+ await chatSend.click();await page.getByText('تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.').waitFor();
+ assert.deepEqual(chatReplies,['رد تجريبي من المريض']);
+ await reply.waitFor({state:'visible'});
+ await page.getByRole('button',{name:'المرفقات',exact:true}).click();assert.equal(await dock.isVisible(),false);
+ await page.getByRole('button',{name:'المحادثة',exact:true}).click();await reply.waitFor({state:'visible'});await viewportDock();
+ chatStatus='closed';chatReplyAvailable=false;
+ await page.getByRole('button',{name:'تحديث الاستشارة'}).click();
+ await page.getByText('تم إنهاء الاستشارة — المحادثة متاحة للقراءة فقط.').waitFor();
+ assert.equal(await dock.count(),0);
+ console.log('PASS: mobile reply dock, narrow viewport, queued supervisor reply, tab visibility and closed consultation.');
 }finally{await browser.close();}
