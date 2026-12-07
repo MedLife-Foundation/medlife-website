@@ -163,10 +163,45 @@ function saveRecoveryCard(formatted,note){
  }
  const logo=new Image();logo.onload=()=>paint(logo);logo.onerror=()=>paint(null);logo.src="/logo.PNG";
 }
+// Use the existing public complaints intake, with its own rate limit and private ticket credentials.
+const lostNumberSubject="فقدان رقم الاستشارة";
+const complaintPortalUrl="https://ftvjakwogxdlxxbpfydf.supabase.co/functions/v1/complaint-portal";
+const complaintPortalPublicKey="sb_publishable_beiimOXraRWZguAX7balCQ_HVao1o3K";
+function mountLostNumberRequest(){
+ const section=el("details",undefined,"tracking-fold care-lost-request");section.append(el("summary","إرسال طلب مساعدة بسبب فقد الرقم"));
+ const body=el("div",undefined,"care-lost-fields"),name=field("الاسم الكامل *","text",120),phone=field("رقم الهاتف / واتساب *","tel",40),date=field("تاريخ تقديم الاستشارة التقريبي (اختياري)","date"),specialty=choice("الاختصاص الطبي (اختياري)",[["","لا أتذكر"],...(service?.routes??[]).filter(r=>typeof r.id==="string"&&typeof r.label==="string").map(r=>[r.id,r.label])]),notes=field("ملاحظات إضافية (اختياري)","textarea",400),consent=check("أوافق على استخدام بيانات التواصل حصراً لمراجعة طلب المساعدة والتواصل معي.");
+ phone.input.dir="ltr";phone.input.autocomplete="tel";name.input.autocomplete="name";date.input.max=new Date().toISOString().slice(0,10);date.input.dir="ltr";notes.input.placeholder="معلومات إدارية فقط، دون تفاصيل طبية أو رموز سرية.";
+ const status=el("p",undefined,"muted"),receipt=el("div",undefined,"receipt");status.setAttribute("role","status");receipt.hidden=true;
+ const policy=el("a","الاطلاع على صندوق الشكاوى والخصوصية");policy.href="/complaints";policy.target="_blank";policy.rel="noopener noreferrer";
+ let sending=false,submitted=false;
+ const send=button("إرسال طلب المساعدة",async()=>{
+  if(sending||submitted)return;
+  const fullName=name.input.value.trim(),contact=phone.input.value.trim(),digits=contact.replace(/[٠-٩]/g,n=>String(n.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,n=>String(n.charCodeAt(0)-0x6f0)).replace(/[\s()+.-]/g,"");
+  if(fullName.length<2||!/^[0-9]{7,15}$/.test(digits)||!consent.input.checked){status.textContent="أدخل الاسم ورقم هاتف صحيحاً وأكّد الموافقة قبل الإرسال.";return;}
+  if(date.input.value&&date.input.value>date.input.max){status.textContent="اختر تاريخاً غير مستقبلي.";return;}
+  if(/(?:[0-9][\s-]*){16,}|[a-f0-9]{64}/i.test(notes.input.value)){status.textContent="يرجى إزالة أي رقم متابعة كامل أو رمز سري من الملاحظات.";return;}
+  const selected=specialty.input.selectedOptions[0]?.textContent||"لا أتذكر";
+  const description=["طلب إداري للمساعدة بسبب فقدان رقم متابعة الاستشارة.","تاريخ تقريبي: "+(date.input.value||"غير محدد"),"الاختصاص: "+selected,notes.input.value.trim()?"ملاحظات إدارية: "+notes.input.value.trim():""].filter(Boolean).join("\n");
+  sending=true;send.disabled=true;status.textContent="جارٍ إرسال الطلب إلى صندوق الشكاوى...";
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+   const response=await fetch(complaintPortalUrl,{method:"POST",headers:{"apikey":complaintPortalPublicKey,"Content-Type":"application/json"},body:JSON.stringify({action:"submit",subject:lostNumberSubject,description,category:"service_quality",isAnonymous:false,fullName,contact,consent:true,website:""}),cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:controller.signal});
+   const result=await response.json();
+   if(!response.ok||result?.ok!==true||typeof result.ticket_code!=="string"||!/^MLF-CMP-[0-9]{4}-[0-9]{6,}$/.test(result.ticket_code)||typeof result.tracking_token!=="string"||!/^[a-f0-9]{64}$/i.test(result.tracking_token)){status.textContent=response.status===429?"محاولات كثيرة. حاول لاحقاً.":"لم يتم تأكيد تسجيل الطلب. يمكنك التواصل مع ميدلايف قبل إعادة المحاولة.";return;}
+   submitted=true;status.textContent="تم استلام طلب المساعدة. سيتابعه الفريق المختص بعد التحقق من الهوية.";
+   const ticket=el("code",result.ticket_code),secret=el("code",result.tracking_token),copyNote=el("p","هذه بيانات متابعة طلب المساعدة وليست رقم الاستشارة. احتفظ بها في مكان خاص.","muted");ticket.dir=secret.dir="ltr";copyNote.setAttribute("role","status");
+   const copy=button("نسخ بيانات متابعة طلب المساعدة",async()=>{try{await navigator.clipboard.writeText(result.ticket_code+"\n"+result.tracking_token);copyNote.textContent="تم النسخ. احفظ البيانات في مكان خاص.";}catch{copyNote.textContent="يمكنك تحديد الرقم والرمز ونسخهما يدوياً.";}},"secondary");
+   const tracking=el("a","متابعة طلب المساعدة من صندوق الشكاوى");tracking.href="/complaints#trackComplaint";tracking.target="_blank";tracking.rel="noopener noreferrer";
+   receipt.replaceChildren(el("strong","رقم طلب المساعدة"),ticket,el("strong","رمز متابعة طلب المساعدة السري"),secret,copy,copyNote,tracking);receipt.hidden=false;
+   for(const f of [name,phone,date,specialty,notes]){f.input.value="";f.wrap.hidden=true;}consent.input.checked=false;consent.wrap.hidden=true;send.hidden=true;
+  }catch{status.textContent="تعذر تأكيد تسجيل الطلب. تواصل مع ميدلايف قبل إعادة المحاولة لتجنب التكرار.";}finally{clearTimeout(timer);sending=false;send.disabled=submitted;}
+ });
+ body.append(el("p","هذا الطلب يصل إلى صندوق الشكاوى الرسمي للمساعدة الإدارية، وليس لاستعادة الرقم تلقائياً. لا ترسل أعراضاً أو تقارير أو أرقام متابعة سرية.","muted"),name.wrap,phone.wrap,date.wrap,specialty.wrap,notes.wrap,consent.wrap,policy,send,status,receipt);section.append(body);return section;
+}
 function lostRecoveryPanel(){
  const panel=el("details",undefined,"tracking-fold care-lost-recovery");panel.append(el("summary","فقدت رقم استشارتي"));
  panel.append(el("p","إذا سبق أن فعّلت تذكّر الجهاز، ابحث عن الاستشارة في قائمة استشاراتي على نفس المتصفح. أو ابحث عن بطاقة المتابعة في التنزيلات.","muted"),el("p","إذا لم تجد الرقم، تواصل مع ميدلايف لطلب المساعدة. لا يمكن استعادة الوصول بمجرد إدخال الاسم أو رقم الهاتف، وقد يلزم التحقق الآمن أو تقديم طلب جديد.","muted"));
- const link=el("a","التواصل مع ميدلايف","secondary");link.href="mailto:info@medlifesy.org?subject="+encodeURIComponent("طلب مساعدة – فقدت رقم متابعة MedLife Care");panel.append(link,el("p","لا ترسل تقارير أو معلومات طبية أو أرقام متابعة سرية عبر البريد العام.","muted"));return panel;
+ const link=el("a","التواصل مع ميدلايف","secondary");link.href="mailto:info@medlifesy.org?subject="+encodeURIComponent("طلب مساعدة – فقدت رقم متابعة MedLife Care");panel.append(mountLostNumberRequest(),link,el("p","لا ترسل تقارير أو معلومات طبية أو أرقام متابعة سرية عبر البريد العام.","muted"));return panel;
 }
 async function rememberDevice(credentials){
  const expected=deviceCodeFromReference(credentials.reference);if(!expected)throw Error("Invalid reference");
