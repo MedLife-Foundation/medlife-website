@@ -500,3 +500,16 @@ test("intake diagnostics identify database rejection and never log patient data 
  const serialized=JSON.stringify([...warnings.mock.calls,...infos.mock.calls].map(c=>c.arguments));
  for(const privateValue of [ref,token,payload.fullName,payload.answers.complaint,"PRIVATE UPSTREAM ERROR","192.0.2.1","gynecology"])assert.ok(!serialized.includes(privateValue));
 });
+
+
+test("patient tracking receipt remains hidden until registration is confirmed",()=>{
+ const source=readPortalSource(new URL("../medical-consultations-portal/portal.js",import.meta.url),"utf8");
+ const start=source.indexOf("const credentials={reference:pending.reference,token:pending.token}");
+ const confirmed=source.indexOf("const r=await submitWithConfirmation(payload,credentials)",start);
+ const visible=source.indexOf("receipt.hidden=false;receipt.replaceChildren",confirmed);
+ assert.ok(start>=0&&confirmed>start&&visible>confirmed);
+ const before=source.slice(start,confirmed);
+ assert.match(before,/receipt\.hidden=true/);
+ assert.doesNotMatch(before,/addCopyRecovery|receipt\.hidden=false/);
+ assert.match(source.slice(confirmed,source.indexOf("finally{busy=false;submit.disabled=false",confirmed)),/if\(pending\)\{receipt\.hidden=true/);
+});
