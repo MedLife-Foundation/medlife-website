@@ -513,3 +513,22 @@ test("patient tracking receipt remains hidden until registration is confirmed",(
  assert.doesNotMatch(before,/addCopyRecovery|receipt\.hidden=false/);
  assert.match(source.slice(confirmed,source.indexOf("finally{busy=false;submit.disabled=false",confirmed)),/if\(pending\)\{receipt\.hidden=true/);
 });
+
+
+test("definitive validation failure can be corrected but ambiguous retries retain credentials",async()=>{
+ const creds={reference:ref,token};
+ const e=Object.assign(Error("invalid"),{httpStatus:400});
+ const h=recoveryScenario(async()=>{throw e;});
+ await assert.rejects(h.submitWithConfirmation({},creds),x=>x.definitiveRejection===true);
+ let n=0;const late=Object.assign(Error("invalid"),{httpStatus:400});
+ const h2=recoveryScenario(async()=>{if(++n===3)throw late;throw Error("lost");});
+ await assert.rejects(h2.submitWithConfirmation({},creds),x=>!x.definitiveRejection);
+});
+test("database input rejection remains a client error through both gateways",async(t)=>{
+ t.mock.method(console,"warn",()=>{});
+ const submission={action:"submit",reference:ref,token,payload:{routeId:"family_medicine"}};
+ const workerEnv={...env,CARE_GUEST_OPERATIONS:"approved"};
+ const cfg={CARE_GUEST_RELEASE:"approved",CARE_GUEST_API:{fetch:r=>dispatch(r,workerEnv,async()=>Response.json({code:"22023",message:"private"},{status:400}))}};
+ const failed=await handleGuest(request(submission),cfg);
+ assert.equal(failed.status,400);assert.doesNotMatch(await failed.text(),/private/);
+});
