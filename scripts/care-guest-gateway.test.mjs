@@ -205,7 +205,8 @@ test("tracking displays the conversation and keeps optional controls and file sa
  assert.match(tracking,/renderTimeline\(items\)/);
  assert.match(tracking,/attach\.replaceChildren\(chatIcon\("attach"\)\)/);
  assert.match(tracking,/take\.replaceChildren\(chatIcon\("camera"\)\)/);
- assert.match(tracking,/send\.replaceChildren\(chatIcon\("send"\)\)/);
+ assert.match(tracking,/send\.replaceChildren\(chatIcon\("send"\),el\("span","إرسال","chat-send-label"\)\)/);
+ assert.match(tracking,/canReply\?"اكتب ردك هنا":"إرفاق صور طبية"/);
  assert.doesNotMatch(tracking,/chat-attachment-history-row/);
  assert.match(tracking,/box\.dataset\.role=m\.role/);
  assert.match(tracking,/el\("p",m\.body\)/);
