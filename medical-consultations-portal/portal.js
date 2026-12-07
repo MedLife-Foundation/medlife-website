@@ -136,6 +136,38 @@ function deviceCodeFromReference(reference){
  return String(parseInt(reference.slice(0,8),16)%100000000).padStart(8,"0");
 }
 function formatDeviceCode(code){return "ML-"+code.slice(0,4)+"-"+code.slice(4);}
+// Only the lookup identifier is stored locally after explicit private-device consent.
+// The existing protected server cookie remains mandatory for every consultation read.
+const savedDeviceKey="medlife-care-saved-device-v1",savedDeviceLifetime=14*24*60*60*1000;
+function savedDeviceCodes(){
+ try{const value=JSON.parse(localStorage.getItem(savedDeviceKey)||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x.code==="string"&&/^[0-9]{8}$/.test(x.code)&&Number.isFinite(x.until)&&x.until>Date.now()).slice(0,30):[];}catch{return [];}
+}
+function rememberLookup(code){
+ try{const values=[{code,until:Date.now()+savedDeviceLifetime},...savedDeviceCodes().filter(x=>x.code!==code)].slice(0,30);localStorage.setItem(savedDeviceKey,JSON.stringify(values));return savedDeviceCodes().some(x=>x.code===code);}catch{return false;}
+}
+function removeLookup(code){try{localStorage.setItem(savedDeviceKey,JSON.stringify(savedDeviceCodes().filter(x=>x.code!==code)));}catch{}}
+function shareDeviceCode(code){
+ const message="رقم متابعة MedLife Care المختصر: "+formatDeviceCode(code)+"\nيعمل على المتصفح الخاص المحفوظ فقط.\nhttps://www.medlifesy.org/medical-consultations-portal/#track";
+ window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
+}
+function saveRecoveryCard(formatted,note){
+ const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=680;const ctx=canvas.getContext("2d");if(!ctx){note.textContent="تعذر إنشاء البطاقة. انسخ الرقم الكامل واحتفظ به في مكان خاص.";return;}
+ function paint(logo){
+  ctx.fillStyle="#f3f6fa";ctx.fillRect(0,0,1200,680);ctx.fillStyle="#102b46";ctx.fillRect(0,0,1200,155);
+  if(logo){const ratio=Math.min(106/logo.width,106/logo.height);ctx.drawImage(logo,70,24,logo.width*ratio,logo.height*ratio);}
+  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 43px Cairo, sans-serif";ctx.fillText("MedLife Care",620,64);ctx.font="27px Cairo, sans-serif";ctx.fillText("مؤسسة ميدلايف الطبية التطوعية",620,112);
+  ctx.fillStyle="#fff";ctx.fillRect(45,192,1110,318);ctx.fillStyle="#102b46";ctx.font="bold 36px Cairo, sans-serif";ctx.fillText("بطاقة متابعة خاصة",600,252);
+  ctx.font="28px Cairo, sans-serif";ctx.fillText("رقم الاستعادة الكامل",600,309);ctx.direction="ltr";ctx.font="bold 49px monospace";ctx.fillText(formatted,600,387,1040);ctx.direction="rtl";ctx.font="25px Cairo, sans-serif";ctx.fillText("احتفظ بهذه البطاقة في مكان خاص ولا تشاركها مع أحد.",600,459);
+  ctx.direction="ltr";ctx.font="24px sans-serif";ctx.fillText("www.medlifesy.org/medical-consultations-portal/",600,565);ctx.direction="rtl";ctx.fillStyle="#52677c";ctx.font="24px Cairo, sans-serif";ctx.fillText("تتيح البطاقة الوصول للاستشارة. احذفها من الأجهزة المشتركة.",600,620);
+  canvas.toBlob(blob=>{if(!blob){note.textContent="تعذر إنشاء البطاقة. يمكنك نسخ الرقم الكامل.";return;}const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="medlife-care-private-card.png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);note.textContent="تم تجهيز بطاقة المتابعة. تحقق من حفظها في التنزيلات واحتفظ بها في مكان خاص."; },"image/png");
+ }
+ const logo=new Image();logo.onload=()=>paint(logo);logo.onerror=()=>paint(null);logo.src="/logo.PNG";
+}
+function lostRecoveryPanel(){
+ const panel=el("details",undefined,"tracking-fold care-lost-recovery");panel.append(el("summary","فقدت رقم استشارتي"));
+ panel.append(el("p","إذا سبق أن فعّلت تذكّر الجهاز، ابحث عن الاستشارة في قائمة استشاراتي على نفس المتصفح. أو ابحث عن بطاقة المتابعة في التنزيلات.","muted"),el("p","إذا لم تجد الرقم، تواصل مع ميدلايف لطلب المساعدة. لا يمكن استعادة الوصول بمجرد إدخال الاسم أو رقم الهاتف، وقد يلزم التحقق الآمن أو تقديم طلب جديد.","muted"));
+ const link=el("a","التواصل مع ميدلايف","secondary");link.href="mailto:info@medlifesy.org?subject="+encodeURIComponent("طلب مساعدة – فقدت رقم متابعة MedLife Care");panel.append(link,el("p","لا ترسل تقارير أو معلومات طبية أو أرقام متابعة سرية عبر البريد العام.","muted"));return panel;
+}
 async function rememberDevice(credentials){
  const expected=deviceCodeFromReference(credentials.reference);if(!expected)throw Error("Invalid reference");
  const saved=await api("remember_device",{},credentials);
@@ -144,6 +176,7 @@ async function rememberDevice(credentials){
   const confirmed=await api("confirm_device_cookie",{},credentials);
   if(confirmed?.ok!==true)throw Error("Cookie not confirmed");
  }catch(error){error.deviceStage="cookie";throw error;}
+ rememberLookup(expected);
  return expected;
 }
 function rememberDeviceNotice(error){
@@ -158,17 +191,19 @@ function addCopyRecovery(container,code,credentials=null){
  const formatted=formatRecoveryCode(code),display=el("code",formatted),note=el("p","احتفظ بالرقم الكامل في مكان خاص. لا تشاركه مع أحد.","muted");display.dir="ltr";note.setAttribute("role","status");
  const copyText=async(value,node,status)=>{try{await navigator.clipboard.writeText(value);status.textContent="تم نسخ الرقم. احتفظ به في مكان خاص.";}catch{const range=document.createRange();range.selectNodeContents(node);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);status.textContent="انسخ الرقم المحدد واحتفظ به في مكان خاص.";}}
  const copy=button("نسخ الرقم",()=>copyText(display.textContent,display,note),"secondary");
- container.append(display,copy,note);
+ const card=button("حفظ بطاقة المتابعة على الجهاز",()=>saveRecoveryCard(formatted,note),"secondary");
+ container.append(display,copy,card,note);
  if(!credentials)return;
- const section=el("section",undefined,"form-section device-remember"),consent=check("تذكّر استشارتي على هذا الجهاز الخاص"),save=button("تفعيل الرقم المختصر",async()=>{
+ const section=el("section",undefined,"form-section device-remember"),consent=check("تذكّر استشارتي على هذا الجهاز الخاص"),save=button("حفظ الاستشارة وتفعيل الرقم المختصر",async()=>{
   if(!consent.input.checked||save.disabled)return;save.disabled=true;consent.input.disabled=true;state.textContent="جارٍ التحقق من تذكّر الجهاز...";
   try{const short=await rememberDevice(credentials);if(!section.isConnected)return;
    display.textContent=formatDeviceCode(short);note.textContent="استخدم هذا الرقم على نفس المتصفح خلال 14 يوماً كحد أقصى، ما دام الوصول للاستشارة سارياً.";
    const backup=el("details",undefined,"tracking-fold"),full=el("code",formatted),backupNote=el("p","للعودة من جهاز آخر أو عند حذف بيانات المتصفح، احتفظ بالرقم الكامل في مكان خاص. لا ترسله لأحد.","muted");full.dir="ltr";
    backup.append(el("summary","رقم الاستعادة الكامل (لجهاز آخر)"),full,button("نسخ رقم الاستعادة",()=>copyText(formatted,full,backupNote),"secondary"),backupNote);
-   state.textContent="تم التحقق من تذكّر الجهاز بنجاح.";
-   const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{forget.disabled=true;try{const result=await api("forget_device",{},{deviceCode:short});if(result?.ok!==true)throw Error();display.textContent=formatted;note.textContent="تم إلغاء تذكّر الجهاز. احتفظ بالرقم الكامل.";consent.input.checked=false;consent.input.disabled=false;save.disabled=true;state.textContent="تم إلغاء التذكّر على هذا المتصفح.";section.replaceChildren(consent.wrap,warning,save,state);}catch{state.textContent="لم يتأكد إلغاء التذكّر. يمكنك حذف بيانات الموقع من المتصفح.";forget.disabled=false;}},"secondary");
-   section.replaceChildren(state,backup,forget);
+   state.textContent=savedDeviceCodes().some(x=>x.code===short)?"تم حفظ الاستشارة في استشاراتي على هذا المتصفح.":"تم تذكّر الجهاز، لكن تعذر حفظ القائمة محلياً. احتفظ بالرقم المختصر والكامل.";
+   const whatsapp=button("حفظ الرقم المختصر عبر واتساب",()=>shareDeviceCode(short),"secondary");
+   const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{forget.disabled=true;try{const result=await api("forget_device",{},{deviceCode:short});if(result?.ok!==true)throw Error();removeLookup(short);display.textContent=formatted;note.textContent="تم إلغاء تذكّر الجهاز. احتفظ بالرقم الكامل.";consent.input.checked=false;consent.input.disabled=false;save.disabled=true;state.textContent="تم إلغاء التذكّر على هذا المتصفح.";section.replaceChildren(consent.wrap,warning,save,state);}catch{state.textContent="لم يتأكد إلغاء التذكّر. يمكنك حذف بيانات الموقع من المتصفح.";forget.disabled=false;}},"secondary");
+   section.replaceChildren(state,whatsapp,el("p","اختر محادثتك الشخصية في واتساب وأرسل الرقم المختصر بنفسك. لا تشارك رقم الاستعادة الكامل.","muted"),backup,forget);
   }catch(error){state.textContent=rememberDeviceNotice(error);consent.input.disabled=false;save.disabled=!consent.input.checked;}
  },"secondary"),warning=el("p","اختياري، لا تفعّله على هاتف أو متصفح مشترك. يحفظ المتصفح مفتاح دخول محمياً، وليس محتوى الاستشارة.","muted"),state=el("p",undefined,"muted");
  state.setAttribute("role","status");save.disabled=true;consent.input.addEventListener("change",()=>{save.disabled=!consent.input.checked;});section.append(consent.wrap,warning,save,state);container.append(section);
@@ -470,7 +505,7 @@ function renderIntake(route,q){
  receipt.hidden=true;receipt.replaceChildren();
  
  showNotice("جارٍ إرسال الاستشارة...");
- try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();supervisionPanel.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.hidden=false;receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","يمكنك تفعيل رقم متابعة مختصر على جهازك الخاص، أو الاحتفاظ بالرقم الكامل."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
+ try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();supervisionPanel.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.hidden=false;receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","احفظ بطاقة المتابعة الخاصة أو فعّل تذكّر الاستشارة على جهازك الخاص للعودة إليها بسهولة."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
  catch(error){if(pending){receipt.hidden=true;if(error?.definitiveRejection)pending=null;showNotice(submissionNotice(error));}else{showNotice("تم تسجيل الاستشارة. تعذر تأكيد بعض خطوات المرفقات أو العرض؛ تابع الاستشارة باستخدام رقم المتابعة.","warning");}}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
@@ -673,8 +708,8 @@ function showTracking(initial){
    function renderRemembered(saved){
     const formatted=formatDeviceCode(saved),code=el("code",formatted),state=el("p","تم التحقق من تذكّر الجهاز. استخدم الرقم المختصر على نفس المتصفح ونفس عنوان الموقع.","muted");code.dir="ltr";state.setAttribute("role","status");
     const copy=button("نسخ الرقم المختصر",async()=>{try{await navigator.clipboard.writeText(formatted);state.textContent="تم نسخ الرقم المختصر.";}catch{const range=document.createRange();range.selectNodeContents(code);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);state.textContent="انسخ الرقم المحدد.";}},"secondary");
-    const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{if(busy||!stillCurrent())return;if(!confirm("سيُطلب منك الرقم الكامل عند العودة. هل تريد إلغاء التذكّر؟"))return;busy=true;forget.disabled=true;let removed=false;try{const r=await api("forget_device",{},{deviceCode:saved});if(r?.ok!==true)throw Error();removed=true;}catch{state.textContent="لم يتأكد إلغاء التذكّر. احذف بيانات الموقع إذا أردت ذلك.";}finally{busy=false;forget.disabled=false;}if(removed&&stillCurrent()){hide();showNotice("تم إلغاء تذكّر الجهاز. استخدم الرقم الكامل للمتابعة.","success");}},"secondary");
-    devicePanel.replaceChildren(el("strong","رقم المتابعة المختصر"),code,state,copy,forget,el("p","احتفظ بالرقم الكامل لاستعادة الوصول من جهاز آخر أو عند انتهاء الجلسة.","muted"));
+    const forget=button("إلغاء تذكّر هذا الجهاز",async()=>{if(busy||!stillCurrent())return;if(!confirm("سيُطلب منك الرقم الكامل عند العودة. هل تريد إلغاء التذكّر؟"))return;busy=true;forget.disabled=true;let removed=false;try{const r=await api("forget_device",{},{deviceCode:saved});if(r?.ok!==true)throw Error();removeLookup(saved);removed=true;}catch{state.textContent="لم يتأكد إلغاء التذكّر. احذف بيانات الموقع إذا أردت ذلك.";}finally{busy=false;forget.disabled=false;}if(removed&&stillCurrent()){hide();showNotice("تم إلغاء تذكّر الجهاز. استخدم الرقم الكامل للمتابعة.","success");}},"secondary");
+    devicePanel.replaceChildren(el("strong","رقم المتابعة المختصر"),code,state,copy,button("حفظ الرقم المختصر عبر واتساب",()=>shareDeviceCode(saved),"secondary"),forget,el("p","احتفظ بالرقم الكامل لاستعادة الوصول من جهاز آخر أو عند انتهاء الجلسة.","muted"));
    }
    if(short){renderRemembered(short);}
    else{
@@ -721,7 +756,18 @@ function showTracking(initial){
  });
  async function action(a,p={},inlineNote=null){if(busy||!selected)return false;busy=true;let saved=false;try{const d=await api(a,p,selected);if(d.ok!==true)throw Error("Unconfirmed");saved=true;lastActionNotice=a==="reply"?"تم إرسال توضيحك إلى الفريق الطبي. يمكنك متابعة الرد هنا.":"تم تسجيل الإجراء بنجاح.";}catch{const message="لم يتم تأكيد الإرسال. حدّث الاستشارة للتحقق قبل إعادة المحاولة.";if(inlineNote)inlineNote.textContent=message;else showNotice(message);}finally{busy=false;}if(saved){await openTrackingRefresh();}return saved;}
  async function openTrackingRefresh(){open.click();}
- login.append(el("p","أدخل الرقم المختصر على جهازك المحفوظ، أو الرقم الكامل عند استخدام جهاز آخر.","muted"),recovery.wrap,open,fileNote);
+ const savedPanel=el("section",undefined,"form-section care-saved-consultations");
+ function renderSaved(){
+  const saved=savedDeviceCodes();savedPanel.replaceChildren();savedPanel.hidden=!saved.length;
+  if(!saved.length)return;
+  savedPanel.append(el("h3","استشاراتي"),el("p","محفوظة على هذا المتصفح فقط، ويُتحقق من صلاحية الدخول قبل عرض أي بيانات.","muted"));
+  for(const item of saved){
+   const row=el("div",undefined,"care-saved-row"),label=el("code",formatDeviceCode(item.code));label.dir="ltr";
+   row.append(label,button("متابعة",()=>{if(busy)return;recovery.input.value=formatDeviceCode(item.code);open.click();},"secondary"),button("إزالة من القائمة",()=>{removeLookup(item.code);renderSaved();},"secondary"));savedPanel.append(row);
+  }
+ }
+ renderSaved();
+ login.append(savedPanel,el("p","أدخل الرقم المختصر على جهازك المحفوظ، أو الرقم الكامل عند استخدام جهاز آخر.","muted"),recovery.wrap,open,fileNote,lostRecoveryPanel());
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
 newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
