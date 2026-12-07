@@ -112,7 +112,7 @@ async function submitWithConfirmation(payload,credentials){
  let last;
  for(let attempt=0;attempt<2;attempt++){
   try{const result=await api("submit",payload,credentials);if(confirmedCase(result,credentials))return result;throw Error("Unconfirmed");}
-  catch(error){last=error;if(error?.challenge||[400,401,403,409,429].includes(error?.httpStatus))break;}
+  catch(error){last=error;if(attempt===0&&error?.httpStatus===400&&!error.challenge)error.definitiveRejection=true;if(error?.challenge||[400,401,403,409,429].includes(error?.httpStatus))break;}
   // Resolve a lost response before repeating the exact same idempotent request.
   try{const read=await api("read",{},credentials);if(confirmedCase(read,credentials))return read;}catch{}
   if(attempt===0)await new Promise(resolve=>setTimeout(resolve,1000));
@@ -123,6 +123,7 @@ function submissionNotice(error){
  if(error?.challenge)return "لم يتأكد تسجيل الاستشارة بسبب فحص الحماية. لا تغلق الصفحة وحاول مجدداً دون تغيير البيانات.";
  if(error?.httpStatus===429)return "محاولات كثيرة مؤقتاً. لم يتأكد التسجيل. لا تغلق الصفحة وأعد المحاولة بعد دقيقة بنفس البيانات.";
  if(error?.httpStatus===409)return "تعذر تأكيد الطلب بسبب تعارض البيانات. لا تغلق الصفحة وتواصل مع الدعم قبل إعادة المحاولة.";
+ if(error?.definitiveRejection)return "لم تُسجل الاستشارة. تحقق من تاريخ الميلاد والاسم والبلد والمدينة وطريقة التواصل والموافقات، ثم صحح البيانات وأرسل مجدداً."; 
  if([400,401,403].includes(error?.httpStatus))return "رفض الخادم الطلب ولم يتأكد التسجيل. لا تغلق الصفحة وأعد المحاولة؛ إذا استمر الخطأ تواصل مع الدعم.";
  return "لم يتأكد تسجيل الاستشارة. لا تغلق الصفحة وأعد المحاولة بنفس البيانات لتجنب تكرار الطلب.";
 }
@@ -451,12 +452,12 @@ function renderIntake(route,q){
  if(offer&&!supervisionPanel.hidden&&supervisionConsent.input.checked&&(!child||byKey.get("guardian_attachments")?.value()==="أوافق على إرفاق الصور الطبية"))payload.supervisionConsent={accepted:true,version:offer.version,offerToken:offer.offerToken};
  const errors=[];
  const invalid=(condition,wrap,message)=>{if(condition)errors.push({wrap,message});};
- invalid(payload.fullName.length<2,name.wrap,"يرجى إدخال الاسم الكامل.");
- invalid(!payload.dateOfBirth||payload.dateOfBirth>dob.input.max,dob.wrap,"يرجى إدخال تاريخ ميلاد صالح لهذا المسار.");
+ invalid(payload.fullName.length<2||payload.fullName.length>160,name.wrap,"يرجى إدخال الاسم الكامل.");
+ invalid(!payload.dateOfBirth||payload.dateOfBirth>dob.input.max||payload.dateOfBirth<new Date(new Date().setFullYear(new Date().getFullYear()-125)).toISOString().slice(0,10),dob.wrap,"يرجى إدخال تاريخ ميلاد صالح لهذا المسار.");
  invalid(!payload.sex,sex.wrap,"يرجى اختيار الجنس.");
  invalid(!residenceCountries.some(x=>x[1]===payload.country),country.wrap,"يرجى اختيار بلد الإقامة الحالي من القائمة.");
  invalid(payload.country==="Syria"&&!syrianGovernorates.includes(province.input.value),province.wrap,"يرجى اختيار المحافظة.");
- invalid(!city.input.value.trim(),city.wrap,"يرجى إدخال اسم المدينة أو البلدة.");
+ invalid(!city.input.value.trim()||payload.city.length>100,city.wrap,"يرجى إدخال اسم المدينة أو البلدة.");
  for(const x of questions)invalid(!x.wrap.hidden&&x.q.required&&!x.value(),x.wrap,x.q.label+" — الإجابة مطلوبة.");
  if(payload.preferredChannel==="whatsapp"){invalid(!/^\+[1-9][0-9]{7,14}$/.test(payload.phone),phone.wrap,"يرجى إدخال رقم واتساب مع رمز الدولة، مثل +963…");invalid(!payload.whatsappConsent,wa.wrap,"يرجى تأكيد موافقة التواصل عبر واتساب.");}
  invalid(!consent.input.checked,consent.wrap,"يرجى قراءة سياسة الخصوصية والموافقة عليها.");
@@ -470,7 +471,7 @@ function renderIntake(route,q){
  
  showNotice("جارٍ إرسال الاستشارة...");
  try{const r=await submitWithConfirmation(payload,credentials);const files=attachments.items();pending=null;fields.remove();safety.remove();policyHeading.remove();policy.remove();consent.wrap.remove();supervisionPanel.remove();urgent.wrap.remove();submit.remove();validationSummary.remove();showNotice("تم تأكيد تسجيل الطلب: "+labels[r.status],"success");receipt.hidden=false;receipt.replaceChildren(el("strong","تم تسجيل استشارتك"),el("p","يمكنك تفعيل رقم متابعة مختصر على جهازك الخاص، أو الاحتفاظ بالرقم الكامل."));addCopyRecovery(receipt,recoveryCode,credentials);if(payload.urgent==="followup_after_seeking_care")receipt.append(el("p","تم تسجيل طلب متابعة عاجلة لإشعار الإدارة العامة. تابع الرعاية الإسعافية المباشرة ولا تنتظر رداً إلكترونياً.","warning"));if(r.status==="queued")receipt.append(el("p",waitingNote));receipt.append(button("متابعة الطلب",()=>showTracking({...credentials,recoveryCode}),"secondary"));if(files.length){showNotice("تم تسجيل الاستشارة، جارٍ إرسال المرفقات...","success");await uploadSelected(files,credentials,receipt);showNotice("تم تسجيل الاستشارة. راجع حالة كل مرفق أعلاه.","success");}}
- catch(error){if(pending){receipt.hidden=true;showNotice(submissionNotice(error));}else{showNotice("تم تسجيل الاستشارة. تعذر تأكيد بعض خطوات المرفقات أو العرض؛ تابع الاستشارة باستخدام رقم المتابعة.","warning");}}
+ catch(error){if(pending){receipt.hidden=true;if(error?.definitiveRejection)pending=null;showNotice(submissionNotice(error));}else{showNotice("تم تسجيل الاستشارة. تعذر تأكيد بعض خطوات المرفقات أو العرض؛ تابع الاستشارة باستخدام رقم المتابعة.","warning");}}
  finally{busy=false;submit.disabled=false;newBtn.disabled=trackBtn.disabled=false;}
  });
  content.append(fields,policyHeading,policy,consent.wrap,supervisionPanel,urgent.wrap,validationSummary,submit,receipt);
