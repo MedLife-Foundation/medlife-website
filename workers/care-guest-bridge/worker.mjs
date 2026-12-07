@@ -75,6 +75,9 @@ async function dispatchAttachments(request,env,fetcher){
  }catch{return json({error:"Unavailable"},503);}
 }
 export async function dispatch(request,env,fetcher=fetch){
+ let action=null;
+ // Fixed categories only: never log patient payloads, references, tokens, IPs or error text.
+ const diagnostic=(phase,status)=>{if(action==="submit"||((action==="read"||action==="questionnaire")&&status>=400)){const item={event:"care_guest_request",layer:"private_bridge",action,phase,status};if(status>=400)console.warn(JSON.stringify(item));else console.info(JSON.stringify(item));}};
  const url=new URL(request.url);
  if(url.origin==="https://care.internal"&&url.pathname==="/attachments"&&!url.search)return dispatchAttachments(request,env,fetcher);
  if(url.origin!=="https://care.internal"||url.pathname!=="/guest"||url.search||request.method!=="POST")return json({error:"Unavailable"},403);
@@ -85,15 +88,17 @@ export async function dispatch(request,env,fetcher=fetch){
   const reader=request.body?.getReader();if(!reader)return json({error:"Invalid request"},400);
   const chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>80000){await reader.cancel();return json({error:"Invalid request"},400);}chunks.push(value);}}finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let i=0;for(const x of chunks){bytes.set(x,i);i+=x.byteLength;}
-  const v=parseRequest(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));if(!v)return json({error:"Invalid request"},400);
-  if(v.action!=="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({error:"Service unavailable"},503);
-  if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
-  if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success)return json({error:"Try later"},429);
+  const raw=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  action=["submit","read","questionnaire"].includes(raw?.action)?raw.action:null;
+  const v=parseRequest(raw);if(!v){diagnostic("validation",400);return json({error:"Invalid request"},400);}
+  if(v.action!=="status"&&env.CARE_GUEST_OPERATIONS!=="approved"){diagnostic("release_closed",503);return json({error:"Service unavailable"},503);}
+  if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved"){diagnostic("supervision_release",503);return json({error:"Service unavailable"},503);}
+  if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success){diagnostic("reference_rate_limit",429);return json({error:"Try later"},429);}
   const r=await fetcher(v.action.startsWith("supervision_")?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_guest_supervision_consent"):ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
-  if(!r.ok)return json({error:"Request unavailable"},r.status===403?403:r.status===409?409:r.status===429?429:503);
-  const out=projection(v,await r.json());if(!out)return json({error:"Invalid response"},503);
+  if(!r.ok){diagnostic("database_rejected",r.status);return json({error:"Request unavailable"},r.status===403?403:r.status===409?409:r.status===429?429:503);}
+  const out=projection(v,await r.json());if(!out){diagnostic("response_projection",503);return json({error:"Invalid response"},503);}
   if(v.action==="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({guest_open:false,intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null,connection:"verified"});
-  return json(out);
- }catch{return json({error:"Service unavailable"},503);}
+  diagnostic("confirmed_response",200);return json(out);
+ }catch{diagnostic("bridge_exception",503);return json({error:"Service unavailable"},503);}
 }
 export default {fetch(request,env){return dispatch(request,env);}};

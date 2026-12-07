@@ -68,6 +68,8 @@ export async function handleGuest(request,env,statusFetcher=fetch){
  let raw;try{raw=await readLimited(request.body);}catch{return json({error:"Invalid request"},400);}
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return json({error:"Invalid request"},400);
  const operation=raw.action;
+ // Record only fixed operation/phase/status values, never identifiers, payloads or clinical data.
+ const diagnostic=(phase,status)=>{if(operation==="submit"||((operation==="read"||operation==="questionnaire")&&status>=400)){const item={event:"care_guest_request",layer:"pages",action:operation,phase,status};if(status>=400)console.warn(JSON.stringify(item));else console.info(JSON.stringify(item));}};
  const empty=raw.payload&&typeof raw.payload==="object"&&!Array.isArray(raw.payload)&&Object.keys(raw.payload).length===0;
  const short=raw.deviceCode;
  const hasDevice=Object.hasOwn(raw,"deviceCode");
@@ -101,19 +103,20 @@ export async function handleGuest(request,env,statusFetcher=fetch){
   if(!credentials)return json({error:"Request unavailable"},403);
   v=parseRequest({action:operation==="verify_device"?"read":operation,payload:raw.payload,...credentials});
  }else{v=parseRequest(raw);}
- if(!v)return json({error:"Invalid request"},400);
- if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env?.CARE_SUPERVISION_CONSENT_RELEASE!=="approved")return json({error:"Service unavailable"},503);
+ if(!v){diagnostic("validation",400);return json({error:"Invalid request"},400);}
+ if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env?.CARE_SUPERVISION_CONSENT_RELEASE!=="approved"){diagnostic("supervision_release",503);return json({error:"Service unavailable"},503);}
  // The isolated service performs both rate limiting and database authentication.
- if(typeof env?.CARE_GUEST_API?.fetch!=="function")return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);
- if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved")return json({error:"Service unavailable"},503);
+ if(typeof env?.CARE_GUEST_API?.fetch!=="function"){diagnostic("binding_missing",503);return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);}
+ if(v.action!=="status"&&env.CARE_GUEST_RELEASE!=="approved"){diagnostic("release_closed",503);return json({error:"Service unavailable"},503);}
  const ip=request.headers.get("CF-Connecting-IP");
  // Without a trusted edge IP, never invoke the private bridge. Only the public readiness check is safe.
- if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip))return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Unavailable"},503);
+ if(!ip||ip.length>45||!/^[0-9a-f:.]+$/i.test(ip)){diagnostic("edge_context_missing",503);return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Unavailable"},503);}
  try{
   const upstream=await env.CARE_GUEST_API.fetch(new Request("https://care.internal/guest",{method:"POST",headers:{"Content-Type":"application/json","X-Care-Client-IP":ip},body:JSON.stringify(v)}));
-  if(upstream.status===429)return json({error:"Try later"},429);
-  if(!upstream.ok)return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);
+  if(upstream.status===429){diagnostic("upstream_rate_limit",429);return json({error:"Try later"},429);}
+  if(!upstream.ok){diagnostic("upstream_rejected",upstream.status);return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Request unavailable"},[400,403,409,429,503].includes(upstream.status)?upstream.status:503);}
   const result=await readLimited(upstream.body,262144);
+  diagnostic("upstream_response",upstream.status);
   if(operation==="remember_device"||operation==="verify_device"){
    if(!result||result.reference!==v.reference||!["queued","assigned","in_review","needs_info","answered","closed","cancelled"].includes(result.status))return json({error:"Request unavailable"},403);
    const r=json({ok:true,deviceCode:rememberCode||short,reference:v.reference});
@@ -121,5 +124,5 @@ export async function handleGuest(request,env,statusFetcher=fetch){
    return r;
   }
   return v.action==="status"?(result?.connection==="verified"?json({...(env.CARE_GUEST_RELEASE==="approved"?statusProjection(result):closed()),connection:"verified"}):json(await checkPublicStatus(statusFetcher))):json(result);
- }catch{return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);}
+ }catch{diagnostic("upstream_exception",503);return v.action==="status"?json(await checkPublicStatus(statusFetcher)):json({error:"Service unavailable"},503);}
 }
