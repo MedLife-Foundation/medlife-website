@@ -533,3 +533,20 @@ test("database input rejection remains a client error through both gateways",asy
  const failed=await handleGuest(request(submission),cfg);
  assert.equal(failed.status,400);assert.doesNotMatch(await failed.text(),/private/);
 });
+
+test("general-supervision rating uses independent validated payload and projection",async()=>{
+ const releaseId="40000000-0000-4000-8000-000000000002";
+ const payload={releaseId,overall:5,speed:4,clarity:5,respect:5,useful:4,comment:null};
+ const requestBody={action:"owner_rating",reference:ref,token,payload};
+ for(const parse of [parseRequest,parseWorkerRequest]){
+  assert.ok(parse(requestBody));
+  assert.equal(parse({...requestBody,payload:{...payload,releaseId:"invalid"}}),null);
+  assert.equal(parse({...requestBody,payload:{...payload,speed:6}}),null);
+  assert.equal(parse({...requestBody,action:"rating"}),null);
+ }
+ const cfg={...env,CARE_GUEST_OPERATIONS:"approved"};
+ const read=await dispatch(internal({action:"read",reference:ref,token,payload:{}}),cfg,async()=>Response.json({reference:ref,status:"queued",messages:[],replyAvailable:true,ratingAvailable:false,ratingSubmitted:false,ownerRating:{releaseId,submitted:false,privateField:"not projected"}}));
+ const out=await read.json();assert.deepEqual(out.ownerRating,{releaseId,submitted:false});assert.equal(out.ratingAvailable,false);assert.equal(out.replyAvailable,true);
+ const saved=await dispatch(internal(requestBody),cfg,async(url,opts)=>{assert.deepEqual(JSON.parse(opts.body),{p_action:"owner_rating",p_ref:ref,p_token:token,p_payload:payload});return Response.json({ok:true});});
+ assert.deepEqual(await saved.json(),{ok:true});
+});
