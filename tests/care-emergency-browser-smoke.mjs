@@ -7,7 +7,7 @@ const no='لا توجد أي من هذه العلامات', yes='توجد علا
 const flagLabel='هل توجد علامات خطورة الآن؟';
 const schema={fields:[{key:'complaint',label:'الشكوى الرئيسية',required:true},{key:'emergency_red_flags',label:flagLabel,required:true,type:'single',options:[no,yes,unsure]}]};
 const browser=await chromium.launch({headless:true});
-let submitted=[];
+let submitted=[],fixtureReference=null,deviceCode=null;
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ar-SY'});
  const page=await context.newPage();
@@ -19,8 +19,10 @@ try{
    if(route.request().method()==='GET'&&!url.searchParams.has('route'))return route.fulfill({json:{connection:'verified',intake_open:true,workspace_open:true,consent_version:'synthetic',privacy_text:'سياسة اختبار محلية فقط. '.repeat(12),routes:[{id:'internal_medicine',label:'الداخلية',version:1},...(published?[{id:'emergency',label:'طب الطوارئ',version:5}]:[])]}});
    const body=route.request().method()==='POST'?route.request().postDataJSON():null;
    if(url.searchParams.get('route')==='emergency'||body?.action==='questionnaire')return route.fulfill({json:{routeId:'emergency',version:5,schema:badSchema?{fields:[schema.fields[0]]}:schema}});
-   if(body?.action==='submit'){submitted.push(body.payload);return route.fulfill({json:{reference:body.reference,status:'queued'}});}
-   if(body?.action==='read')return route.fulfill({json:{reference:body.reference,route:'orthopedics',status:chatStatus,replyAvailable:chatReplyAvailable,ratingAvailable:false,ratingSubmitted:false,messages:[{role:'supervisor',body:'سؤال تجريبي طويل. '.repeat(250),created_at:'2026-12-07T10:00:00Z'},...chatReplies.map(body=>({role:'patient',body,created_at:'2026-12-07T11:00:00Z'}))]}});
+   if(body?.action==='submit'){submitted.push(body.payload);fixtureReference=body.reference;return route.fulfill({json:{reference:body.reference,status:'queued'}});}
+   if(body?.action==='remember_device'){deviceCode=String(parseInt(body.reference.slice(0,8),16)%100000000).padStart(8,'0');return route.fulfill({json:{ok:true,deviceCode,reference:body.reference}});}
+   if(body?.action==='confirm_device_cookie')return route.fulfill({json:{ok:true}});
+   if(body?.action==='read')return route.fulfill({json:{reference:body.deviceCode===deviceCode&&deviceCode?fixtureReference:body.reference,route:'orthopedics',status:chatStatus,replyAvailable:chatReplyAvailable,ratingAvailable:false,ratingSubmitted:false,messages:[{role:'supervisor',body:'سؤال تجريبي طويل. '.repeat(250),created_at:'2026-12-07T10:00:00Z'},...chatReplies.map(body=>({role:'patient',body,created_at:'2026-12-07T11:00:00Z'}))]}});
    if(body?.action==='reply'){chatReplies.push(body.payload.body);return route.fulfill({json:{ok:true}});}
    return route.fulfill({status:400,json:{error:'fixture only'}});
   }
@@ -63,6 +65,32 @@ try{
  await page.getByLabel(/أفهم أن الاستشارة الإلكترونية لا تغني/).check();
  await send.click();await page.getByText('تم تسجيل استشارتك',{exact:true}).waitFor();
  assert.equal(submitted.length,1);assert.equal(submitted[0].urgent,'no');assert.equal(submitted[0].answers.emergency_red_flags,no);
+ // Private recovery UI: only the device lookup is persisted after consent.
+ assert.equal(await page.evaluate(()=>localStorage.getItem('medlife-care-saved-device-v1')),null);
+ const card=page.getByRole('button',{name:'حفظ بطاقة المتابعة على الجهاز'});
+ const downloadPromise=page.waitForEvent('download');await card.click();
+ const download=await downloadPromise;assert.equal(download.suggestedFilename(),'medlife-care-private-card.png');
+ const activate=page.getByRole('button',{name:'حفظ الاستشارة وتفعيل الرقم المختصر'});
+ assert.equal(await activate.isDisabled(),true);
+ await page.getByLabel('تذكّر استشارتي على هذا الجهاز الخاص').check();
+ await activate.click();await page.getByText('تم حفظ الاستشارة في استشاراتي على هذا المتصفح.').waitFor();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('medlife-care-saved-device-v1')));
+ assert.equal(saved.length,1);assert.deepEqual(Object.keys(saved[0]).sort(),['code','until']);assert.equal(saved[0].code,deviceCode);
+ await page.evaluate(()=>{window.open=(url)=>{window.__testWhatsApp=url;return null;};});
+ await page.getByRole('button',{name:'حفظ الرقم المختصر عبر واتساب'}).click();
+ const shared=new URL(await page.evaluate(()=>window.__testWhatsApp));
+ assert.equal(shared.hostname,'wa.me');assert.match(shared.searchParams.get('text'),/ML-[0-9]{4}-[0-9]{4}/);assert.doesNotMatch(shared.searchParams.get('text'),/[0-9]{20}/);
+ await page.reload();await page.getByRole('button',{name:'متابعة استشارة',exact:true}).click();
+ const list=page.locator('.care-saved-consultations');
+ await list.getByRole('heading',{name:'استشاراتي'}).waitFor();
+ await page.getByText('فقدت رقم استشارتي',{exact:true}).click();
+ assert.equal(await page.getByRole('link',{name:'التواصل مع ميدلايف'}).isVisible(),true);
+ await page.setViewportSize({width:320,height:640});
+ assert.equal(await list.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+ await list.getByRole('button',{name:'متابعة',exact:true}).click();
+ await page.getByPlaceholder('اكتب رسالتك هنا...').waitFor();
+ await page.setViewportSize({width:390,height:844});
+ console.log('PASS: recovery card download, explicit device consent, saved lookup only, manual WhatsApp share, lost-number contact, narrow-screen shortcut and reload tracking.');
  await emergency();await flag.selectOption(yes);
  await send.click();assert.equal(submitted.length,1);
  await confirmation.check();

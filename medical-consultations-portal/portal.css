@@ -295,3 +295,14 @@
  .care-patient-portal .chat-selection{max-height:110px;overflow-y:auto}
 }
 @media(max-width:380px){.care-patient-portal .chat-compose-bar{grid-template-columns:36px 36px minmax(0,1fr) auto;gap:3px}.care-patient-portal .chat-compose-bar .chat-attach-button{width:36px;padding:7px}.care-patient-portal .chat-compose-bar .chat-send-icon{padding-inline:6px;min-width:54px}}
+
+/* Private consultation shortcuts — inherit existing Cairo and portal theme. */
+.care-patient-portal .care-saved-consultations{display:grid;gap:10px;padding:14px;border:1px solid #d9e4ee;border-radius:14px;background:#f6f9fc;min-width:0}
+.care-patient-portal .care-saved-consultations h3,.care-patient-portal .care-saved-consultations p{margin:0}
+.care-patient-portal .care-saved-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border:1px solid #d9e4ee;border-radius:10px;background:#fff;min-width:0}
+.care-patient-portal .care-saved-row code{margin-inline-end:auto;font-size:16px;color:#102b46;font-weight:700;white-space:nowrap}
+.care-patient-portal .care-saved-row button{min-height:44px;font-size:13px;margin:0}
+.care-patient-portal .care-lost-recovery{border:1px solid #d9e4ee;border-radius:12px;padding:12px;background:#fff;min-width:0}
+.care-patient-portal .care-lost-recovery summary{cursor:pointer;color:#102b46;font-weight:700;min-height:32px}
+.care-patient-portal .care-lost-recovery a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;color:#102b46;text-decoration:underline;font-weight:700}
+@media(max-width:480px){.care-patient-portal .care-saved-row code{flex-basis:100%}.care-patient-portal .care-saved-row button{flex:1 1 100px}.care-patient-portal .care-saved-consultations{padding:10px}}
