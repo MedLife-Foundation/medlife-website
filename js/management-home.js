@@ -50,6 +50,20 @@
     const hero = home.hero || {};
     setText(".ml-kicker", hero.kicker);
     if (hero.title) setRichTitle(".ml-hero h1", hero.title);
+    // Legacy CMS values predate the current live hero CTAs. Apply only fields
+    // explicitly activated by the editor, leaving the other CTAs untouched.
+    const managed = Array.isArray(hero.managed_fields) ? hero.managed_fields : [];
+    if (managed.includes("text")) setText(".ml-hero-intro", hero.text);
+    for (const [position, prefix] of [[1,"primary"],[2,"secondary"]]) {
+      const link = document.querySelector(".ml-hero-actions > a:nth-child("+position+")");
+      if (!link) continue;
+      if (managed.includes(prefix+"_label")) link.textContent = text(hero[prefix+"_label"]);
+      if (managed.includes(prefix+"_url")) {
+        const raw = text(hero[prefix+"_url"]).trim();
+        const href = raw && safeUrl(raw);
+        if (href) link.href = href;
+      }
+    }
 
     if (Array.isArray(home.stats)) {
       const stats = [...document.querySelectorAll(".ml-stat-grid .ml-stat")];
