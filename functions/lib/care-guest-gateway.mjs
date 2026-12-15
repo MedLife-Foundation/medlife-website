@@ -5,7 +5,7 @@ import {deviceCodeFromReference,readDeviceCredentials,deviceCookie} from "./care
 const ORIGINS=new Set(["https://medlifesy.org","https://www.medlifesy.org"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const token=/^[0-9a-f]{64}$/;
-const actions=new Set(["status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating","owner_rating","followup_update","complaint","supervision_read","supervision_accept","supervision_revoke"]);
+const actions=new Set(["direct_rating_state","direct_rating_submit","status","questionnaire","submit","read","reply","cancel","withdraw_whatsapp","rating","owner_rating","followup_update","complaint","supervision_read","supervision_accept","supervision_revoke"]);
 function validEmergencyMode(p){const answer=p.answers?.emergency_red_flags;return p.routeId!=="emergency"||((p.urgent==="no"&&answer==="لا توجد أي من هذه العلامات")||(p.urgent==="followup_after_seeking_care"&&["لا توجد أي من هذه العلامات","توجد علامة واحدة أو أكثر","لست متأكداً"].includes(answer)));}
 const closed=()=>({intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null});
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});}
@@ -25,6 +25,12 @@ export function parseRequest(v){
   if(v.action==="status"&&Object.keys(v.payload).length===0)return v;
   if(v.action==="questionnaire"&&Object.keys(v.payload).length===1&&typeof v.payload.routeId==="string"&&/^[a-z][a-z0-9_]{0,63}$/.test(v.payload.routeId))return v;
   return null;
+ }
+ if(v.action==="direct_rating_state"||v.action==="direct_rating_submit"){
+  if("reference" in v||typeof v.token!=="string"||!token.test(v.token))return null;
+  if(v.action==="direct_rating_state")return Object.keys(v.payload).length===0?v:null;
+  const names=["overall","speed","clarity","respect","useful","comment"];
+  return Object.keys(v.payload).length===6&&names.every(k=>Object.hasOwn(v.payload,k))&&names.slice(0,5).every(k=>Number.isInteger(v.payload[k])&&v.payload[k]>=1&&v.payload[k]<=5)&&(v.payload.comment===null||(typeof v.payload.comment==="string"&&v.payload.comment.length<=1000))?v:null;
  }
  if(typeof v.reference!=="string"||!uuid.test(v.reference)||typeof v.token!=="string"||!token.test(v.token))return null;
  if(v.action==="submit"){if(typeof v.payload.routeId!=="string"||!validEmergencyMode(v.payload))return null;
