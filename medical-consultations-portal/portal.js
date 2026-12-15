@@ -553,14 +553,14 @@ function renderIntake(route,q){
 const interimPrefixes=["إرشاد طبي عام مؤقت من المشرف السريري العام، وليس استشارة اختصاصية أو بديلاً عن الفحص المباشر. يبقى طلبكم قيد المتابعة مع طبيب الاختصاص. عند وجود أعراض عاجلة أو تدهور الحالة اطلبوا الرعاية الطبية المباشرة دون انتظار الرد الإلكتروني:","متابعة مؤقتة من المشرف السريري العام أثناء انتظار رد الطبيب المسند إليه الطلب:","إرشاد طبي مؤقت من الإشراف الطبي أثناء انتظار إسناد الاستشارة إلى الاختصاص المناسب:"];
 function interimPrefix(m){return m.role==="supervisor"?interimPrefixes.find(p=>m.body.startsWith(p+"\n\n")&&m.body.slice(p.length+2).trim()):undefined;}
 function visibleMedicalBody(m){const prefix=interimPrefix(m);return prefix?m.body.slice(prefix.length+2):m.body;}
-function mountPatientFeedback(container,credentials,stillCurrent,releaseId=null){
+function mountPatientFeedback(container,credentials,stillCurrent,releaseId=null,direct=false){
  const section=el("section",undefined,"form-section patient-rating"),heading=el("h3",releaseId?"قيّم خدمة متابعة الإدارة العامة":"قيّم تجربتك مع MedLife Care"),hint=el("p","تقييم اختياري يساعدنا على تحسين الخدمة. لا يتضمن حكمًا على صحة التشخيص.","muted");
  section.append(heading,hint);const fields=[["overall","الرضا العام"],["speed","سرعة الاستجابة"],["clarity","وضوح الشرح"],["respect","الاحترام وحسن التعامل"],["useful","الاستفادة من الاستشارة"]],inputs={};
  for(const [key,label] of fields){const wrap=el("fieldset",undefined,"choice-field rating-field");wrap.append(el("legend",label));const row=el("div",undefined,"rating-options");inputs[key]=[];for(let n=1;n<=5;n++){const item=el("label",undefined,"rating-choice"),radio=el("input");radio.type="radio";radio.name="care-rating-"+(releaseId||"clinical")+"-"+key;radio.value=String(n);radio.setAttribute("aria-label",label+" — "+n+" من 5");const star=el("span","★","rating-star");star.setAttribute("aria-hidden","true");item.append(radio,star,el("span",String(n),"rating-number"));row.append(item);inputs[key].push(radio);}wrap.append(row);section.append(wrap);}
  const comment=field("ملاحظات اختيارية — لا تذكر معلومات صحية أو شخصية","textarea",1000);section.append(comment.wrap);
  const status=el("p",undefined,"muted");status.setAttribute("role","status");const send=button("إرسال التقييم",async()=>{
  if(busy||!stillCurrent())return;const payload={};for(const [key] of fields){const selected=inputs[key].find(x=>x.checked);if(!selected){status.textContent="يرجى تقييم المعايير الخمسة.";return;}payload[key]=Number(selected.value);}payload.comment=comment.input.value.trim()||null;
- busy=true;send.disabled=true;status.textContent="جارٍ إرسال التقييم...";try{const r=await api(releaseId?"owner_rating":"rating",releaseId?{...payload,releaseId}:payload,credentials);if(r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent())section.replaceChildren(el("h3","شكراً لتقييمك"),el("p","تم حفظ تقييم الخدمة بنجاح."));}catch(e){if(stillCurrent())status.textContent=e?.httpStatus===409?"يوجد تقييم مسجل لهذه الاستشارة. حدّث صفحة المتابعة.":"لم يتأكد حفظ التقييم. يمكنك إعادة المحاولة بنفس الإجابات.";}finally{busy=false;send.disabled=false;}
+ busy=true;send.disabled=true;status.textContent="جارٍ إرسال التقييم...";try{const r=await api(direct?"direct_rating_submit":releaseId?"owner_rating":"rating",releaseId?{...payload,releaseId}:payload,credentials);if(direct?r?.state!=="submitted":r?.ok!==true)throw Error("Unconfirmed");if(stillCurrent())section.replaceChildren(el("h3","شكراً لتقييمك"),el("p","تم حفظ تقييم الخدمة بنجاح."));}catch(e){if(stillCurrent())status.textContent=e?.httpStatus===409?"يوجد تقييم مسجل لهذه الاستشارة. حدّث صفحة المتابعة.":"لم يتأكد حفظ التقييم. يمكنك إعادة المحاولة بنفس الإجابات.";}finally{busy=false;send.disabled=false;}
  },"primary");section.append(send,status);container.append(section);
 }
 function mountFollowup(details,f,credentials,stillCurrent){
@@ -809,4 +809,31 @@ function showTracking(initial){
  login.append(savedPanel,el("p","أدخل الرقم المختصر على جهازك المحفوظ، أو الرقم الكامل عند استخدام جهاز آخر.","muted"),recovery.wrap,open,fileNote,lostRecoveryPanel());
  content.append(el("h2","متابعة الاستشارة"),login,details);
 }
-newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
+function showDirectRating(token){
+ reset();tabs.hidden=true;status.replaceChildren();const current=epoch;
+ document.title="تقييم الاستشارة الطبية | مؤسسة ميدلايف";
+ const hero=document.querySelector(".hero");if(hero)hero.replaceChildren(el("h1","تقييم الاستشارة الطبية"),el("p","مؤسسة ميدلايف – قسم الاستشارات الطبية"));
+ const live=()=>epoch===current;
+ const pane=el("section",undefined,"form-section");
+ content.append(pane);
+ const checkState=async()=>{
+  pane.replaceChildren(el("p","جارٍ التحقق من رابط التقييم..."));
+  try{
+   const d=await api("direct_rating_state",{},{token});if(!live())return;
+   pane.replaceChildren();
+   if(d.state==="submitted"){pane.append(el("h3","شكراً لتقييمك"),el("p","تم تسجيل تقييم هذه الاستشارة."));return;}
+   if(d.state==="pending"){pane.append(el("h3","الاستشارة قيد المتابعة"),el("p","سيصبح التقييم متاحاً بعد إنهاء الاستشارة."),button("التحقق مجدداً",checkState));return;}
+   if(d.state!=="ready"){pane.append(el("h3","رابط التقييم غير متاح"),el("p","يرجى التواصل مع قسم الاستشارات الطبية."));return;}
+   mountPatientFeedback(pane,{token},live,null,true);
+  }catch{if(live())pane.replaceChildren(el("p","تعذر فتح التقييم حالياً."),button("إعادة المحاولة",checkState));}
+ };
+ void checkState();
+}
+const directRatingHash=location.hash.match(/^#rate=([0-9a-f]{64})$/);
+if(directRatingHash){
+ const token=directRatingHash[1];
+ history.replaceState(null,"",location.pathname+location.search);
+ showDirectRating(token);
+}else{
+ newBtn.addEventListener("click",showRoutes);trackBtn.addEventListener("click",()=>showTracking());void init();
+}
