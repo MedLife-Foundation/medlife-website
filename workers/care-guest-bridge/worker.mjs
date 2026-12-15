@@ -4,6 +4,7 @@ const STATUS=new Set(["queued","assigned","in_review","needs_info","answered","c
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
 function projection(v,d){
  if(!d||typeof d!=="object"||Array.isArray(d))return null;
+ if(v.action.startsWith("direct_rating_"))return ["ready","pending","submitted","unavailable"].includes(d.state)?{state:d.state}:null;
  if(v.action==="status"){
   if(typeof d.guest_open!=="boolean"||typeof d.intake_open!=="boolean"||typeof d.workspace_open!=="boolean"||!Array.isArray(d.routes)||d.routes.length>40)return null;
   return {guest_open:d.guest_open,intake_open:d.intake_open,workspace_open:d.workspace_open,routes:d.routes,consent_version:d.consent_version??null,privacy_text:d.privacy_text??null,connection:"verified"};
@@ -94,7 +95,13 @@ export async function dispatch(request,env,fetcher=fetch){
   if(v.action!=="status"&&env.CARE_GUEST_OPERATIONS!=="approved"){diagnostic("release_closed",503);return json({error:"Service unavailable"},503);}
   if((v.action.startsWith("supervision_")||(v.action==="submit"&&Object.hasOwn(v.payload,"supervisionConsent")))&&env.CARE_SUPERVISION_CONSENT_RELEASE!=="approved"){diagnostic("supervision_release",503);return json({error:"Service unavailable"},503);}
   if(v.reference&&!(await env.CARE_REF_LIMIT.limit({key:v.reference})).success){diagnostic("reference_rate_limit",429);return json({error:"Try later"},429);}
-  const r=await fetcher(v.action.startsWith("supervision_")?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_guest_supervision_consent"):ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify({p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
+  const direct=v.action.startsWith("direct_rating_");
+  if(direct){
+   const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v.token));
+   const rateKey="rating:"+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+   if(!(await env.CARE_REF_LIMIT.limit({key:rateKey})).success)return json({error:"Try later"},429);
+  }
+  const r=await fetcher(direct?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_direct_rating"):v.action.startsWith("supervision_")?ENDPOINT.replace(/medlife_care_guest_bridge$/,"medlife_care_guest_supervision_consent"):ENDPOINT,{method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,"X-MedLife-Care-Bridge":env.CARE_BRIDGE_SECRET,"Content-Type":"application/json","Accept":"application/json","Cache-Control":"no-store"},body:JSON.stringify(direct?{p_action:v.action==="direct_rating_state"?"state":"submit",p_token:v.token,p_payload:v.payload}:{p_action:v.action,p_ref:v.reference??null,p_token:v.token??null,p_payload:v.payload}),redirect:"error",cache:"no-store"});
   if(!r.ok){diagnostic("database_rejected",r.status);const rejected=v.action==="submit"&&r.status===400&&await r.json().then(x=>x?.code==="22023").catch(()=>false);return json({error:rejected?"Invalid submission":"Request unavailable"},rejected?400:r.status===403?403:r.status===409?409:r.status===429?429:503);}
   const out=projection(v,await r.json());if(!out){diagnostic("response_projection",503);return json({error:"Invalid response"},503);}
   if(v.action==="status"&&env.CARE_GUEST_OPERATIONS!=="approved")return json({guest_open:false,intake_open:false,workspace_open:false,routes:[],consent_version:null,privacy_text:null,connection:"verified"});
